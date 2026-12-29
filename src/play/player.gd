@@ -68,7 +68,25 @@ func set_view_angle(degrees: float) -> void:
 	hand.scale = Vector3(factor,factor,1.0)
 
 
-func warp(to: Vector3, yaw: float, pitch: float) -> void:
+func pose() -> Dictionary:
+	return {"position":position, "yaw":rotation_degrees.y, "pitch":camera.rotation_degrees.x, "low":crouched}
+
+
+func restore_pose(mark: Dictionary) -> void:
+	warp(mark.position,mark.yaw,mark.pitch,mark.get("low",false))
+
+
+func _stance(low: bool) -> void:
+	crouched = low
+	var height := LOW if low else STAND
+	(collider.shape as CapsuleShape3D).height = height
+	collider.position.y = height*.5
+
+
+func warp(to: Vector3, yaw: float, pitch: float, low := false) -> void:
+	_stance(low)
+	_height = LOW if low else STAND
+	camera.position = Vector3(0,_height-.15,0)
 	position = to
 	velocity = Vector3.ZERO
 	flying = false
@@ -99,10 +117,7 @@ func move_player(dt: float) -> void:
 	if not wants_low and crouched:
 		wants_low = test_move(global_transform, Vector3.UP * (STAND - LOW))
 	if wants_low != crouched:
-		crouched = wants_low
-		var h := LOW if crouched else STAND
-		(collider.shape as CapsuleShape3D).height = h
-		collider.position.y = h * 0.5
+		_stance(wants_low)
 	_height = move_toward(_height, LOW if crouched else STAND, dt * 5.3)
 	var input := Input.get_vector("left", "right", "forward", "back")
 	move_speed = 4.65 + boots * 0.62

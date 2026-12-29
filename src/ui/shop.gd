@@ -3,6 +3,7 @@ extends "res://src/ui/drawing.gd"
 signal purchase(part: int)
 signal leave
 signal requested_sweep
+signal requested_trip
 
 const Career := preload("res://src/play/career.gd")
 const NAMES := ["Wider nozzle","Bigger bin","Stronger motor","Beach boots","Power surge"]
@@ -18,9 +19,11 @@ var spent := -1
 var bump := 0.0
 var is_pad := false
 var final_available := false
+var has_ticket := false
 
 
-func open(value: int, can_finish := false) -> void:
+func open(value: int, can_finish := false, ticket := false) -> void:
+	has_ticket = ticket
 	final_available = can_finish
 	income = value
 	message = ""
@@ -66,12 +69,19 @@ func _back() -> Rect2:
 	return Rect2(WIDTH-242,674,216,47)
 
 
-func _sweep() -> Rect2:
+func round_trip() -> bool:
+	return has_ticket and book.levels[Career.Part.BOOTS]>0 and not final_available
+
+
+func _extra() -> Rect2:
 	return Rect2(26,674,298,47)
 
 
 func handle(e: InputEvent) -> void:
-	var count := NAMES.size() + 1 + int(final_available)
+	var count := NAMES.size() + 1 + int(final_available or round_trip())
+	if round_trip() and e.is_action_pressed("return"):
+		requested_trip.emit()
+		return
 	if e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel") or (e.is_action_pressed("use") and elapsed>.18):
 		leave.emit()
 		return
@@ -89,7 +99,7 @@ func handle(e: InputEvent) -> void:
 				index = i
 		if _back().has_point(p):
 			index = NAMES.size()
-		if final_available and _sweep().has_point(p):
+		if (final_available or round_trip()) and _extra().has_point(p):
 			index = NAMES.size()+1
 		if index>=0 and (e is InputEventMouseMotion or e.pressed):
 			selected = index
@@ -106,6 +116,8 @@ func _activate() -> void:
 		leave.emit()
 	elif final_available and selected==NAMES.size()+1:
 		requested_sweep.emit()
+	elif round_trip() and selected==NAMES.size()+1:
+		requested_trip.emit()
 	elif selected>=0 and selected<NAMES.size():
 		purchase.emit(selected)
 
@@ -136,14 +148,23 @@ func _draw() -> void:
 	var back := _back()
 	var picked := selected==NAMES.size()
 	box(back,GOLD if picked else INK,8)
-	words("Back to beach",back.get_center()+Vector2(16,0),23,INK if picked else CREAM,1)
+	words("Walk out" if round_trip() else "Back to beach",back.get_center()+Vector2(16,0),23,INK if picked else CREAM,1)
 	keycap(back.position+Vector2(6,23),"B" if is_pad else "ESC",CREAM,17)
 	if final_available:
-		var sweep := _sweep()
+		var sweep := _extra()
 		box(sweep,GOLD if selected==NAMES.size()+1 else RED,8,2)
 		words("Finish the beach",sweep.get_center(),25,INK if selected==NAMES.size()+1 else PAPER,1)
+	elif round_trip():
+		var jump := _extra()
+		var active := selected==NAMES.size()+1
+		box(jump,GOLD if active else TEAL,8,2)
+		keycap(jump.position+Vector2(10,23),"Y" if is_pad else "R",CREAM,18)
+		words("Back to your dig",jump.get_center()+Vector2(15,0),24,INK if active else CREAM,1)
 	else:
-		words("Choose a part to buy it",Vector2(33,696),21,Color("586b65"))
+		var hint := "Choose a part to buy it"
+		if book.levels[Career.Part.BOOTS]>0:
+			hint = "Hold %s on the beach for a round trip"%("Y" if is_pad else "R")
+		words(hint,Vector2(33,696),21,Color("586b65"))
 	draw_set_transform(Vector2.ZERO)
 
 

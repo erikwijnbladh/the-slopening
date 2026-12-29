@@ -58,6 +58,8 @@ var charge := 1.0
 var can_cut := false
 var firing := false
 var returning := 0.0
+var ticket := {}
+var travel_locked := false
 var auto_save := 0.0
 var save_blocked := false
 var last_sale := 0
@@ -96,7 +98,8 @@ func _ready() -> void:
 	player.hand.add_child(vacuum)
 	vacuum.equip(book.levels[0],false)
 	if data:
-		player.warp(data.position,data.yaw,data.pitch)
+		player.restore_pose(data)
+		ticket = data.get("ticket",{})
 	add_child(stream)
 	add_child(finds)
 	finds.build(book,terrain.field,coast.short_wind)
@@ -110,6 +113,7 @@ func _ready() -> void:
 	shop.leave.connect(resume)
 	shop.purchase.connect(purchase)
 	shop.requested_sweep.connect(confirm_finish)
+	shop.requested_trip.connect(back_to_dig)
 	add_child(sweep)
 	receipt.book = book
 	receipt.field = terrain.field
@@ -155,7 +159,7 @@ func save_game() -> bool:
 	if save_blocked or testing or not started:
 		return false
 	auto_save = 0.0
-	var ok := storage.write(book,terrain.field,player.position,player.rotation_degrees.y,player.camera.rotation_degrees.x)
+	var ok := storage.write(book,terrain.field,player.position,player.rotation_degrees.y,player.camera.rotation_degrees.x,player.crouched,ticket)
 	if ok:
 		menu.notice = ""
 	else:
@@ -230,10 +234,14 @@ func _physics_process(dt: float) -> void:
 		save_game()
 	player.boots = 4 if book.finished else book.levels[Career.Part.BOOTS]
 	player.move_player(dt)
-	if Input.is_action_pressed("return") and not post.nearby(player.position):
+	if not Input.is_action_pressed("return"):
+		travel_locked = false
+	if not ticket.is_empty() and player.position.distance_squared_to(post.position)>64.0:
+		ticket.clear()
+	if not travel_locked and Input.is_action_pressed("return") and not post.nearby(player.position):
 		returning += dt / 0.76
 		if returning >= 1:
-			go_home()
+			go_home(true)
 	else:
 		returning = 0.0
 	if not Input.is_action_pressed("vacuum"):
@@ -333,10 +341,25 @@ func _refresh_hud(dt: float) -> void:
 	hud.tick(dt)
 
 
-func go_home() -> void:
+func go_home(remember := false) -> void:
+	if remember and not book.finished:
+		ticket = player.pose()
+	elif not remember:
+		ticket.clear()
 	sound.play("whistle",.65)
 	returning = 0.0
 	player.warp(post.to_global(Vector3(0,0.045,4.14)),-64.0,-3.0)
+
+
+func back_to_dig() -> void:
+	if mode!=Mode.SHOP or ticket.is_empty() or not shop.round_trip():
+		return
+	player.restore_pose(ticket)
+	ticket.clear()
+	travel_locked = true
+	sound.play("whistle",.52,1.26)
+	resume()
+	save_game()
 
 
 func enter_shop() -> void:
@@ -351,7 +374,7 @@ func enter_shop() -> void:
 	mode = Mode.SHOP
 	last_sale = book.sell()
 	sound.sale(last_sale)
-	shop.open(last_sale,terrain.field.cleared()>=Career.FINAL_AT)
+	shop.open(last_sale,terrain.field.cleared()>=Career.FINAL_AT,not ticket.is_empty())
 	save_game()
 
 
@@ -479,6 +502,7 @@ func _settle() -> void:
 	resort.after_cut(Vector3.ZERO,90.0)
 	last_sale = book.sell()
 	book.finished = true
+	ticket.clear()
 	sound.sale(last_sale)
 	sound.play("bell",.53,1.04,.43)
 	sound.play("duck",.34,.87,.7)

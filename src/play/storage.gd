@@ -16,10 +16,10 @@ func _init(filename := "user://island.sav") -> void:
 	path = filename
 
 
-func write(book: Career, field: Sand, point: Vector3, yaw: float, pitch: float) -> bool:
+func write(book: Career, field: Sand, point: Vector3, yaw: float, pitch: float, low := false, ticket := {}) -> bool:
 	var meta := var_to_bytes({
 		"career":book.to_dict(), "position":point, "yaw":yaw, "pitch":pitch,
-		"mass":field.mass, "full":field.full
+		"mass":field.mass, "full":field.full, "low":low, "ticket":ticket
 	})
 	var volume := field.density.compress(FileAccess.COMPRESSION_ZSTD)
 	var tmp := path + ".tmp"
@@ -84,11 +84,9 @@ func _read_file(filename: String) -> Dictionary:
 	var data = bytes_to_var(meta)
 	if not data is Dictionary or not data.get("career") is Dictionary:
 		return {}
-	if typeof(data.get("position")) != TYPE_VECTOR3 or not data.position.is_finite():
+	var ticket = data.get("ticket",{})
+	if not _safe_pose(data) or not ticket is Dictionary or (not ticket.is_empty() and not _safe_pose(ticket)):
 		return {}
-	for key in ["yaw","pitch"]:
-		if typeof(data.get(key)) != TYPE_FLOAT or not is_finite(data[key]):
-			return {}
 	if typeof(data.get("mass")) != TYPE_INT or typeof(data.get("full")) != TYPE_INT:
 		return {}
 	var book := Career.new()
@@ -103,6 +101,17 @@ func _read_file(filename: String) -> Dictionary:
 		return {}
 	data.volume = volume
 	return data
+
+
+func _safe_pose(data: Dictionary) -> bool:
+	if typeof(data.get("position")) != TYPE_VECTOR3 or not data.position.is_finite():
+		return false
+	if data.position.length_squared()>3600.0 or typeof(data.get("low",false))!=TYPE_BOOL:
+		return false
+	for key in ["yaw","pitch"]:
+		if typeof(data.get(key))!=TYPE_FLOAT or not is_finite(data[key]):
+			return false
+	return true
 
 
 static func file_for(slot: int) -> String:

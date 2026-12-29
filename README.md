@@ -25,10 +25,13 @@ The island guide shows how much sand is left and lets you pin targets. Clear **9
 | Crouch | Ctrl | B |
 | Sell and upgrade | E | X |
 | Return to the shack | Hold R | Hold Y |
+| Warp back from the shop with boots | R | Y |
 | Flashlight | F | D-pad up |
 | Island guide | Tab, then Q or E | View, then LB or RB |
 | Pause | Esc | Menu |
 | Fullscreen | F11 | Options |
+
+Buy the first pair of beach boots and **hold R** to travel to the shack. After selling, tap **R** in the shop to return to the exact spot and angle you left. Walking to the shop still works as usual.
 
 The game autosaves to the selected slot. Each of the three slots keeps its own terrain, upgrades, finds and position. A previous save is kept as a backup. Options include a toggle for the vacuum, reduced camera motion, vertical look inversion, view angle, graphics quality and separate volume controls.
 

@@ -82,7 +82,7 @@ func description(part: int) -> String:
 		Part.MOTOR:
 			return "%d%% faster   ·   +0.5 m reach" % roundi((CADENCE[i]/CADENCE[i+1]-1)*100)
 		Part.BOOTS:
-			return ["Run faster and jump higher", "Jump again in the air", "Hold jump to lift off", "Fly without running out of thrust"][i]
+			return ["Run, jump & warp back to your dig", "Jump again in the air", "Hold jump to lift off", "Fly without running out of thrust"][i]
 		Part.PULSE:
 			return ["Unlock a charged blast of suction","Double-width power surge","Wider blast with faster recharge","Triple-width power surge"][i]
 	return ""
