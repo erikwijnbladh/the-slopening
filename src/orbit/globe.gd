@@ -2,6 +2,7 @@ extends Node3D
 ## A single cap-and-skirt mesh for every world. A 16 KB texture records
 ## every cut. No remeshing, world streaming or physics bodies per tile.
 const Grid := preload("res://src/orbit/grid.gd")
+const Landmarks := preload("res://src/orbit/landmarks.gd")
 const Drill := preload("res://src/orbit/drill.gd")
 const Contract := preload("res://src/orbit/contract.gd")
 const Art := preload("res://src/world/art.gd")
@@ -20,12 +21,14 @@ var belt := MeshInstance3D.new()
 var prize := MeshInstance3D.new()
 var token := Node3D.new()
 var ball := Node3D.new()
+var towns := Landmarks.new()
 var stars := Environment.new()
 var job: Contract
 var grid: Grid
 var time := 0.0
 var dissolve := 0.0
 var drift := Vector2.ZERO
+var movement := 1.0
 
 
 static func _model(parent: Node3D, model: MeshInstance3D, material: ShaderMaterial) -> void:
@@ -64,6 +67,7 @@ func build(contract: Contract) -> void:
 	_shader(ice,preload("res://assets/shaders/belt.gdshader"))
 	ice.set_shader_parameter("excavation",atlas)
 	add_child(ball)
+	ball.add_child(towns)
 	ground.mesh = grid.geometry()
 	_model(ball,ground,paint)
 	belt.mesh = _rings()
@@ -90,6 +94,7 @@ func load_job() -> void:
 	dissolve = 0.0
 	visible = true
 	ground.show()
+	towns.populate(job)
 	belt.visible = job.body==Contract.Body.SATURN
 	paint.set_shader_parameter("body",int(job.body))
 	air.set_shader_parameter("horizon",Vector3(COLORS[job.body].r,COLORS[job.body].g,COLORS[job.body].b))
@@ -125,6 +130,7 @@ func focus(axis: Vector3, force: float, width: float) -> void:
 
 func tick(dt: float) -> void:
 	time += dt
+	towns.tick(time,movement)
 	ball.quaternion = job.orientation
 	paint.set_shader_parameter("time",time)
 	ice.set_shader_parameter("time",time)
@@ -133,7 +139,7 @@ func tick(dt: float) -> void:
 	sky_mat.set_shader_parameter("drift",drift)
 	paint.set_shader_parameter("disappear",dissolve)
 	ice.set_shader_parameter("disappear",dissolve)
-	token.rotation = Vector3(.26+.084*cos(time),-.65+.35*sin(time*.8),-.17+.114*sin(time*1.37))
+	token.rotation = Vector3(.26,-.65,-.17)+Vector3(.084*cos(time),.35*sin(time*.8),.114*sin(time*1.37))*movement
 	if job.body==Contract.Body.SATURN:
 		token.rotation.x += .68
 
