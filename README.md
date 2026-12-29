@@ -34,6 +34,8 @@ The game autosaves to the selected slot. Each of the three slots keeps its own t
 
 ## Development
 
+To make desktop playtest archives, install the matching Godot export templates and run `python3 tools/package.py` from the repository root. Add `--target Windows`, `--target Linux` or `--target macOS` to build one platform. The script writes zip files under `dist/`. The standalone game and its data belong together. The Windows playtest is unsigned. The universal Mac build uses ad-hoc signing and has no Apple notarization.
+
 Run from the root of the checkout with Godot on your PATH.
 
 ```sh

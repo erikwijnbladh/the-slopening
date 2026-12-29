@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="surf" x2="0" y2="1">
+  <stop stop-color="#006e89"/><stop offset="1" stop-color="#42d9c0"/>
+ </linearGradient>
+ <clipPath id="frame"><rect x="11" y="11" width="490" height="490" rx="120"/></clipPath>
+</defs>
+<g stroke="#0f303b" stroke-linejoin="round" stroke-linecap="round">
+ <rect x="11" y="11" width="490" height="490" rx="120" fill="url(#surf)" stroke-width="16"/>
+ <g clip-path="url(#frame)">
+  <circle cx="142" cy="147" r="220" fill="#42d9cf" opacity=".32" stroke="none"/>
+  <path d="M-25 401Q150 330 276 375T533 419V518H-25Z" fill="#ffc365" stroke-width="16"/>
+  <path d="M0 437Q171 373 313 411T535 452V511H-14Z" fill="#e79337" stroke="none"/>
+  <path d="M74 403l9 1m185 34l14 3m51-14l3 2M147 467h23m206 14l5-3" stroke="#c26525" stroke-width="11"/>
+  <!-- A rubber duck, on its last day as lifeguard. -->
+  <g transform="rotate(-16 170 269)">
+   <path d="M127 245C55 244 55 193 36 208C8 235 9 327 100 367C202 412 314 374 318 303C320 271 289 252 256 249Z" fill="#ffa120" stroke-width="17"/>
+   <path d="M130 240C65 164 126 80 192 82C249 76 293 115 289 170Q291 193 273 223L294 275Q311 343 197 353Q83 350 59 262L95 272Z" fill="#ffdb37" stroke="none"/>
+   <path d="M130 240C65 164 126 80 192 82C249 76 293 115 289 170Q291 193 270 223" fill="none" stroke-width="17"/>
+   <path d="M104 265C104 228 162 226 196 275Q228 327 170 324Q104 322 93 284Z" fill="#ffb222" stroke="#de7319" stroke-width="10"/>
+   <path d="M138 142Q155 111 195 111" fill="none" stroke="#fff9ac" stroke-width="16"/>
+   <ellipse cx="227" cy="160" rx="22" ry="28" fill="#102b37" stroke="none"/>
+   <circle cx="233" cy="153" r="8" fill="#fffdf3" stroke="none"/>
+   <path d="M266 203Q296 179 351 209Q357 220 310 234Q277 274 230 229Q216 213 266 203Z" fill="#ff5637" stroke-width="13"/>
+   <path d="M241 221Q274 231 312 226" fill="none" stroke="#a73b21" stroke-width="8"/>
+  </g>
+  <!-- The red rubber rim and metal tube of the Crumb Catcher. -->
+  <g transform="rotate(-19 435 178)">
+   <path d="M439 89H566V244H439Z" fill="#fff7df" stroke-width="18"/>
+   <path d="M453 194H550V230H453Z" fill="#60c5c6" stroke="none"/>
+   <rect x="382" y="61" width="91" height="217" rx="27" fill="#f35132" stroke-width="16"/>
+   <ellipse cx="396" cy="169" rx="45" ry="108" fill="#ff8143" stroke-width="15"/>
+   <ellipse cx="394" cy="169" rx="27" ry="83" fill="#152937" stroke-width="8"/>
+  </g>
+  <g stroke="#fff7d6" fill="none" stroke-width="11">
+   <path d="M246 62Q292 62 321 85M294 48L314 58M329 298Q367 292 394 267M358 324Q391 309 401 298"/>
+  </g>
+  <path d="M74 71L86 103L120 115L86 127L74 161L62 127L28 115L62 103Z" fill="#fffde1" stroke-width="5"/>
+  <rect x="377" y="338" width="29" height="29" rx="7" fill="#ffe696" stroke-width="8" transform="rotate(36 392 353)"/>
+  <path d="M329 374l8 3m112-69l2 4" stroke="#fff5c3" stroke-width="13"/>
+ </g>
+ <rect x="11" y="11" width="490" height="490" rx="120" fill="none" stroke-width="16"/>
+</g>
+</svg>
