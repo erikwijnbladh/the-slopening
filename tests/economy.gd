@@ -160,7 +160,8 @@ func _sale() -> void:
 		max_gap = maxi(max_gap,money.sales-last_buy)
 		last_buy = money.sales
 	peak = maxi(peak,pulls)
-	seconds += 3.8+1.5*purchases.size()+previous.distance_to(Vector2(5,26))/(5.1+money.levels[3])
+	var walk := previous.distance_to(Vector2(5,26))/5.1
+	seconds += 3.8+1.5*purchases.size()+(walk if money.levels[3]==0 else .7)
 	if purchases or money.sales%12==0:
 		print("%3d %5.2fm  %6.2f%%  $%5d  %3d hits  %s  %s" % [money.sales,seconds/60.0,field.cleared()*100,gained,pulls,money.levels,purchases])
 	pulls = 0
