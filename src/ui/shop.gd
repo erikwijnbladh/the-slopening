@@ -70,15 +70,23 @@ func _back() -> Rect2:
 
 
 func round_trip() -> bool:
-	return has_ticket and book.levels[Career.Part.BOOTS]>0 and not final_available
+	return has_ticket and book.levels[Career.Part.BOOTS]>0
 
 
-func _extra() -> Rect2:
-	return Rect2(26,674,298,47)
+func _sweep() -> Rect2:
+	return Rect2(26,674,242 if round_trip() else 298,47)
+
+
+func _trip() -> Rect2:
+	return Rect2(278,674,263,47) if final_available else Rect2(26,674,298,47)
+
+
+func _trip_index() -> int:
+	return NAMES.size() + 1 + int(final_available)
 
 
 func handle(e: InputEvent) -> void:
-	var count := NAMES.size() + 1 + int(final_available or round_trip())
+	var count := _trip_index() + int(round_trip())
 	if round_trip() and e.is_action_pressed("return"):
 		requested_trip.emit()
 		return
@@ -99,8 +107,10 @@ func handle(e: InputEvent) -> void:
 				index = i
 		if _back().has_point(p):
 			index = NAMES.size()
-		if (final_available or round_trip()) and _extra().has_point(p):
+		if final_available and _sweep().has_point(p):
 			index = NAMES.size()+1
+		if round_trip() and _trip().has_point(p):
+			index = _trip_index()
 		if index>=0 and (e is InputEventMouseMotion or e.pressed):
 			selected = index
 		if e is InputEventMouseButton and e.pressed:
@@ -116,7 +126,7 @@ func _activate() -> void:
 		leave.emit()
 	elif final_available and selected==NAMES.size()+1:
 		requested_sweep.emit()
-	elif round_trip() and selected==NAMES.size()+1:
+	elif round_trip() and selected==_trip_index():
 		requested_trip.emit()
 	elif selected>=0 and selected<NAMES.size():
 		purchase.emit(selected)
@@ -151,16 +161,16 @@ func _draw() -> void:
 	words("Walk out" if round_trip() else "Back to beach",back.get_center()+Vector2(16,0),23,INK if picked else CREAM,1)
 	keycap(back.position+Vector2(6,23),"B" if is_pad else "ESC",CREAM,17)
 	if final_available:
-		var sweep := _extra()
+		var sweep := _sweep()
 		box(sweep,GOLD if selected==NAMES.size()+1 else RED,8,2)
 		words("Finish the beach",sweep.get_center(),25,INK if selected==NAMES.size()+1 else PAPER,1)
-	elif round_trip():
-		var jump := _extra()
-		var active := selected==NAMES.size()+1
+	if round_trip():
+		var jump := _trip()
+		var active := selected==_trip_index()
 		box(jump,GOLD if active else TEAL,8,2)
 		keycap(jump.position+Vector2(10,23),"Y" if is_pad else "R",CREAM,18)
 		words("Back to your dig",jump.get_center()+Vector2(15,0),24,INK if active else CREAM,1)
-	else:
+	elif not final_available:
 		var hint := "Choose a part to buy it"
 		if book.levels[Career.Part.BOOTS]>0:
 			hint = "Hold %s on the beach for a round trip"%("Y" if is_pad else "R")

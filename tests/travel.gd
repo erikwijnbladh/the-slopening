@@ -70,5 +70,33 @@ func go() -> void:
 	game.go_home()
 	tap("use")
 	verify(not game.shop.round_trip(),"No stale ticket after a normal visit")
+	game.resume()
+	# The final sweep is optional. Its button must coexist with the return
+	# ticket even after opening the confirmation and cancelling it.
+	var field = game.terrain.field
+	game.book.add_sand(field.scoop(Vector3(0,4,.1),25.3),2)
+	for method in ["shortcut","pad","click"]:
+		player.restore_pose(site)
+		game.go_home(true)
+		tap("use")
+		var shop = game.shop
+		verify(shop.final_available and shop.round_trip(),"Late trip has both actions")
+		verify(not shop._sweep().intersects(shop._trip()) and not shop._trip().intersects(shop._back()),"Buttons have separate click targets")
+		tap("ui_accept")
+		tap("ui_cancel")
+		verify(game.mode==Game.Mode.SHOP and shop.round_trip(),"Cancelling the sweep retains the ticket")
+		match method:
+			"shortcut":
+				tap("return")
+			"pad":
+				tap("ui_down")
+				tap("ui_accept")
+			"click":
+				var click := InputEventMouseButton.new()
+				click.button_index = MOUSE_BUTTON_LEFT
+				click.pressed = true
+				click.position = shop.origin()+shop._trip().get_center()
+				game._input(click)
+		verify(game.mode==Game.Mode.BEACH and player.position.distance_to(site.position)<.02 and not game.book.finished,"Return after declining sweep via "+method)
 	print("Beach boots: ",failed," failures.")
 	quit(1 if failed>0 else 0)
