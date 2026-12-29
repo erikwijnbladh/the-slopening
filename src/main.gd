@@ -22,11 +22,14 @@ const Receipt := preload("res://src/ui/receipt.gd")
 const Journal := preload("res://src/ui/journal.gd")
 const Menu := preload("res://src/ui/menu.gd")
 const Shop := preload("res://src/ui/shop.gd")
+const Park := preload("res://src/play/park.gd")
 
-enum Mode { BEACH, SHOP, MENU, JOURNAL, FINALE }
+enum Mode { BEACH, SHOP, MENU, JOURNAL, FINALE, PARK }
 
 var controls := Controls.new()
 var island := Island.new()
+var grounds := Node3D.new()
+var park: Park
 var terrain := Terrain.new()
 var finds := Finds.new()
 var resort := Resort.new()
@@ -89,21 +92,22 @@ func _ready() -> void:
 	else:
 		save_blocked = not testing and storage.exists()
 		terrain.build()
-	add_child(post)
-	add_child(coast)
-	add_child(resort)
+	add_child(grounds)
+	grounds.add_child(post)
+	grounds.add_child(coast)
+	grounds.add_child(resort)
 	resort.build(book,terrain.field)
 	resort.uncovered.connect(_on_open)
 	resort.digging.connect(hud.local_progress)
 	add_child(sound)
 	for i in BeachBall.STARTS.size():
 		var ball := BeachBall.new()
-		add_child(ball)
+		grounds.add_child(ball)
 		ball.build(i)
 		ball.bounced.connect(_on_bounce.bind(ball))
 		ball.dunked.connect(_on_dunk)
 		balls.append(ball)
-	add_child(player)
+	grounds.add_child(player)
 	player.stepped.connect(_step)
 	player.landed.connect(func(_speed: float): _step(true))
 	player.hand.add_child(vacuum)
@@ -186,8 +190,11 @@ func _notification(what: int) -> void:
 		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save_game()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == Mode.BEACH:
-		pause_game()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if mode==Mode.BEACH:
+			pause_game()
+		elif mode==Mode.PARK:
+			park.pause()
 
 
 func _input(e: InputEvent) -> void:
@@ -195,7 +202,7 @@ func _input(e: InputEvent) -> void:
 		hud.is_pad = true
 	elif e is InputEventMouseButton or (e is InputEventMouseMotion and e.relative.length_squared()>0.0) or e is InputEventKey:
 		hud.is_pad = false
-	if e is InputEventJoypadMotion and mode != Mode.BEACH and not controls.ui_axis(e):
+	if e is InputEventJoypadMotion and mode not in [Mode.BEACH,Mode.PARK] and not controls.ui_axis(e):
 		return
 	shop.is_pad = hud.is_pad
 	menu.is_pad = hud.is_pad
@@ -203,6 +210,9 @@ func _input(e: InputEvent) -> void:
 	receipt.is_pad = hud.is_pad
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F11:
 		_adjust_setting(9,1)
+		return
+	if mode == Mode.PARK:
+		park.handle(e,hud.is_pad)
 		return
 	if mode == Mode.FINALE:
 		receipt.handle(e)
@@ -523,6 +533,8 @@ func _final_action(action: String) -> void:
 			sound.play("launch",.72,.88)
 		"skip":
 			_show_receipt()
+		"park":
+			_visit_park()
 		"explore":
 			go_home()
 			player.warp(Vector3(1.52,0.2,24.1),9.0,6.0)
@@ -538,6 +550,38 @@ func _final_action(action: String) -> void:
 			else:
 				receipt.can_save = false
 				receipt.queue_redraw()
+
+
+func _visit_park() -> void:
+	if mode!=Mode.FINALE or not book.finished or receipt.page!=Receipt.Page.RECEIPT:
+		return
+	mode = Mode.PARK
+	receipt.hide()
+	# Leave the completed resort in memory. Hiding it alone would leave
+	# collisions with the hotel in the middle of the sculpture park.
+	grounds.hide()
+	grounds.process_mode = Node.PROCESS_MODE_DISABLED
+	park = Park.new()
+	add_child(park)
+	park.closed.connect(_leave_park)
+	park.best_changed.connect(_record_score)
+	park.build(book,finds.count_special(),prefs,sound,hud.is_pad,testing)
+	sound.play("zip",.42,1.04)
+
+
+func _record_score() -> void:
+	park.board.saved = save_game() or testing
+	receipt.can_save = park.board.saved
+
+
+func _leave_park() -> void:
+	park.hide()
+	park.process_mode = Node.PROCESS_MODE_DISABLED
+	park.queue_free()
+	park = null
+	grounds.process_mode = Node.PROCESS_MODE_INHERIT
+	grounds.show()
+	_show_receipt()
 
 
 func _final_frame(dt: float) -> void:

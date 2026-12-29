@@ -71,14 +71,18 @@ func adjust(index: int, step: int) -> void:
 		values[index] = clampi(values[index]+step,0,limit)
 
 
+func apply_player(player) -> void:
+	player.sensitivity = (20+values[3]*10)/100.0
+	player.invert_y = values[4] != 0
+	player.bob = [0.0,0.35,1.0][values[6]]
+	player.set_view_angle(55+values[7]*3)
+
+
 func apply(game, graphics := true, window := true) -> void:
 	game.sound.music = values[0]/20.0
 	game.sound.effects = values[1]/20.0
 	game.sound.ambience = values[2]/20.0
-	game.player.sensitivity = (20+values[3]*10)/100.0
-	game.player.invert_y = values[4] != 0
-	game.player.bob = [0.0,0.35,1.0][values[6]]
-	game.player.set_view_angle(55+values[7]*3)
+	apply_player(game.player)
 	if graphics:
 		var quality := values[8]
 		var viewport: Viewport = game.get_viewport()

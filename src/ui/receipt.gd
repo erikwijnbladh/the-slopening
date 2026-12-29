@@ -31,12 +31,14 @@ func handle(e: InputEvent) -> void:
 		return
 	if e is InputEventMouse:
 		cancel = cancel or (e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_RIGHT)
-		for j in 2:
+		for j in (2 if page==Page.CONFIRM else 3):
 			if _button(j).has_point(e.position):
 				selected = j
 				accept = e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT
-	elif e.is_action_pressed("ui_up") or e.is_action_pressed("ui_down") or e.is_action_pressed("forward") or e.is_action_pressed("back"):
-		selected = 1-selected
+	elif e.is_action_pressed("ui_up") or e.is_action_pressed("forward"):
+		selected = posmod(selected-1,2 if page==Page.CONFIRM else 3)
+	elif e.is_action_pressed("ui_down") or e.is_action_pressed("back"):
+		selected = (selected+1)%(2 if page==Page.CONFIRM else 3)
 	queue_redraw()
 	if cancel:
 		chosen.emit("shop" if page==Page.CONFIRM else "explore")
@@ -44,7 +46,7 @@ func handle(e: InputEvent) -> void:
 		if page==Page.CONFIRM:
 			chosen.emit("launch" if selected==0 else "shop")
 		else:
-			chosen.emit("explore" if selected==0 else "title")
+			chosen.emit(["explore","park","title"][selected])
 
 
 func _origin() -> Vector2:
@@ -56,7 +58,7 @@ func _origin() -> Vector2:
 func _button(i: int) -> Rect2:
 	if page==Page.CONFIRM:
 		return Rect2(_origin()+Vector2(104,318+i*83),Vector2(492,67))
-	return Rect2(_origin()+Vector2(38,619+i*76),Vector2(474,60))
+	return Rect2(_origin()+Vector2(38,578+i*65),Vector2(474,54))
 
 
 func _draw() -> void:
@@ -78,8 +80,8 @@ func _draw() -> void:
 		actions = ["Start final sweep","Keep vacuuming"]
 	else:
 		_summary(root)
-		actions = ["Explore the resort","Save and exit to title"]
-	for i in 2:
+		actions = ["Explore the resort","Sculpture park","Save and exit to title"]
+	for i in actions.size():
 		var r := _button(i)
 		box(Rect2(r.position+Vector2(0,4),r.size),INK,10)
 		box(r,GOLD if selected==i else PAPER,10,3)
@@ -117,12 +119,12 @@ func _summary(p: Vector2) -> void:
 		["Time on the job","%dh %02dm %02ds"%[seconds/3600,(seconds/60)%60,seconds%60]]
 	]
 	for i in rows.size():
-		var y := 185+45*i
+		var y := 174+41*i
 		words(rows[i][0],p+Vector2(49,y),25,INK)
 		words(rows[i][1],p+Vector2(501,y),26,TEAL,2)
-	draw_dashed_line(p+Vector2(41,449),p+Vector2(509,449),INK,2,7)
-	words("A NOTE FROM THE FRONT DESK",p+Vector2(275,489),23,RED,1,DISPLAY)
-	words("We've finally cancelled the weekly",p+Vector2(275,536),25,INK,1)
-	words("delivery of %s m³ of sand."%amount,p+Vector2(275,567),25,INK,1)
+	draw_dashed_line(p+Vector2(41,412),p+Vector2(509,412),INK,2,7)
+	words("A NOTE FROM THE FRONT DESK",p+Vector2(275,449),23,RED,1,DISPLAY)
+	words("We've finally cancelled the weekly",p+Vector2(275,491),25,INK,1)
+	words("delivery of %s m³ of sand."%amount,p+Vector2(275,521),25,INK,1)
 	if not can_save:
-		words("Save failed. Check your disk and try again.",p+Vector2(275,594),19,RED,1)
+		words("Save failed. Check your disk and try again.",p+Vector2(275,551),19,RED,1)

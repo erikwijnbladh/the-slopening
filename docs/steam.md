@@ -14,10 +14,11 @@ The hotel is missing. The ice cream cart is missing. You have a handheld vacuum,
 
 **Spend it all at the shack.** A wider nozzle takes a bigger bite. A stronger motor lets you reach the good stuff. Upgrade your boots and zip straight back to the exact hole you left. Eventually you can fly over the beach and swallow a dune in one gulp.
 
-**Reopen the resort.** Follow the tips of umbrellas and the signs sticking out of the sand. Find six buried landmarks, track down twelve lost souvenirs and try to get a beach ball into the pool.
+**Reopen the resort.** Follow the tips of umbrellas and the signs sticking out of the sand. Find six buried landmarks, track down twelve lost souvenirs and try to get a beach ball into the pool. You can even clip your favourite souvenir onto your vacuum.
 
 - 33 upgrades across five equipment lines
 - A map that changes as you dig
+- Three bonus sand sculptures to bring down in as few scoops as possible
 - Three autosaving beaches
 - Single player, offline, at your own pace
 

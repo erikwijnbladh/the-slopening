@@ -39,6 +39,12 @@ You can also catch a beach ball with the vacuum and release it to launch. Try la
 
 The game autosaves to the selected slot. Each of the three slots keeps its own terrain, upgrades, finds and position. A previous save is kept as a backup. Options include a toggle for the vacuum, reduced camera motion, vertical look inversion, view angle, graphics quality and separate volume controls.
 
+## Sculpture park
+
+After the final sweep, select **Sculpture park** on the resort report. You can reopen the report at the shack. Clear 96% of a sculpture in as few scoops as possible. You get the biggest nozzle, unlimited bin space, flight and three power surges. Aim for supports to bring a whole section down in one go.
+
+Fort Bucket is available when the resort reopens. Collect six souvenirs to unlock Triple Scoop and all twelve to take on Duck on Duty. Each beach remembers your best scoop counts. A round leaves your resort and cash untouched. Tap **R** or **Y** to return to the start, or pause to restart, change sculptures or leave the park.
+
 ## Development
 
 See the [Steam page draft and artwork guide](docs/steam.md) for copy, capsule generation and release checks.
@@ -66,4 +72,5 @@ For a longer integration test, run `godot --headless --fixed-fps 60 -s tests/cle
 - [Sand](src/world/sand.gd) stores a 3D density field and detects cave-ins. [Terrain](src/world/terrain.gd) rebuilds the changed chunks and their collision shapes.
 - [Career](src/play/career.gd) contains the prices, volumes, upgrade curves and earnings.
 - [Art tools](tools/art) rebuild the included models using Blender 4.3.2. Run `blender -b -t 4 --factory-startup --python-exit-code 1 -P tools/art/build.py` from the checkout. This overwrites the generated models.
+- Rebuild the [sand sculptures](tools/sculptures.gd) with `godot --headless -s tools/sculptures.gd`. Each compressed resource holds an editable volume, the original surface heights and the starting collision map.
 - The [licenses](licenses) directory contains Godot and font notices. Music and sound effects were made with OpenAI Sound. The art tools generate the original models for this game.
