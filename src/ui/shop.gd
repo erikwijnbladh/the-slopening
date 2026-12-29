@@ -1,0 +1,184 @@
+extends "res://src/ui/drawing.gd"
+
+signal purchase(part: int)
+signal leave
+
+const Career := preload("res://src/play/career.gd")
+const NAMES := ["Wider nozzle","Bigger bin","Stronger motor","Beach boots","Power surge"]
+const WIDTH := 796
+const HEIGHT := 742
+
+var book: Career
+var selected := 0
+var income := 0
+var message := ""
+var elapsed := 0.0
+var spent := -1
+var bump := 0.0
+var is_pad := false
+var mouse := false
+
+
+func open(value: int) -> void:
+	income = value
+	message = ""
+	spent = -1
+	bump = 0.0
+	elapsed = 0.0
+	selected = 0
+	for i in NAMES.size():
+		if book.price(i)>0 and book.price(i)<=book.cash:
+			selected = i
+			break
+	visible = true
+	queue_redraw()
+
+
+func feedback(text: String, bought: int) -> void:
+	message = text
+	spent = bought
+	bump = 0.55
+	queue_redraw()
+
+
+func _process(dt: float) -> void:
+	if not visible:
+		return
+	elapsed += dt
+	bump = maxf(0,bump-dt)
+	if elapsed < 0.8 or bump>0:
+		queue_redraw()
+
+
+func origin() -> Vector2:
+	return (size * .5 - Vector2(WIDTH,HEIGHT)*.5).round()
+
+
+func _row(i: int) -> Rect2:
+	return Rect2(26,153+101*i,WIDTH-52,93)
+
+
+func _back() -> Rect2:
+	return Rect2(WIDTH-242,674,216,47)
+
+
+func handle(e: InputEvent) -> void:
+	if e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel") or (e.is_action_pressed("use") and elapsed>.18):
+		leave.emit()
+		return
+	if e.is_action_pressed("ui_down",true) or e.is_action_pressed("back",true):
+		selected = (selected+1) % (NAMES.size()+1)
+		mouse = false
+	elif e.is_action_pressed("ui_up",true) or e.is_action_pressed("forward",true):
+		selected = posmod(selected-1,NAMES.size()+1)
+		mouse = false
+	elif e.is_action_pressed("ui_accept"):
+		_activate()
+	elif e is InputEventMouse:
+		var p: Vector2 = e.position - origin()
+		mouse = true
+		var index := -1
+		for i in NAMES.size():
+			if _row(i).has_point(p):
+				index = i
+		if _back().has_point(p):
+			index = NAMES.size()
+		selected = index
+		if e is InputEventMouseButton and e.pressed:
+			if e.button_index == MOUSE_BUTTON_LEFT and index >= 0:
+				_activate()
+			elif e.button_index == MOUSE_BUTTON_RIGHT:
+				leave.emit()
+	queue_redraw()
+
+
+func _activate() -> void:
+	if selected == NAMES.size():
+		leave.emit()
+	elif selected>=0 and selected<NAMES.size():
+		purchase.emit(selected)
+
+
+func _draw() -> void:
+	if not book:
+		return
+	draw_rect(Rect2(Vector2.ZERO,size),VEIL)
+	var start := origin()
+	draw_set_transform(start)
+	box(Rect2(3,10,WIDTH,HEIGHT), SHADOW,22)
+	box(Rect2(0,0,WIDTH,HEIGHT), CREAM,20,5,INK)
+	box(Rect2(5,5,WIDTH-10,104), TEAL,15)
+	draw_rect(Rect2(5,77,WIDTH-10,30),TEAL)
+	stripe(Rect2(5,95,WIDTH-10,10))
+	words("UPGRADES",Vector2(31,47),45,CREAM,0,DISPLAY)
+	var dollars := Career.dollars(book.cash)
+	coin(Vector2(WIDTH-64-measure(dollars,39,DISPLAY),48),19)
+	words(dollars,Vector2(WIDTH-32,48),39,PAPER,2,DISPLAY)
+	var info: String = "Fitted   ·   "+Career.TOOLS[book.levels[0]]+"    /    "+str(book.capacity())+" m³ bin"
+	if income > 0:
+		info = "Sand and finds sold   +"+Career.dollars(income)
+	if not message.is_empty():
+		info = message
+	words(info,Vector2(32,128),23,TEAL if spent>=0 or income>0 else INK)
+	for i in NAMES.size():
+		_item(i)
+	var back := _back()
+	var picked := selected==NAMES.size()
+	box(back,GOLD if picked else INK,8)
+	words("Back to beach",back.get_center()+Vector2(16,0),23,INK if picked else CREAM,1)
+	keycap(back.position+Vector2(6,23),"B" if is_pad else "ESC",CREAM,17)
+	words("Choose a part to buy it",Vector2(33,696),21,Color("586b65"))
+	draw_set_transform(Vector2.ZERO)
+
+
+func _item(i: int) -> void:
+	var r := _row(i)
+	var pos := r.position
+	var active := selected==i
+	var cost := book.price(i)
+	var affordable := cost>0 and cost<=book.cash
+	var bg := Color("fffefa") if not active else Color("fff3b3")
+	if i == spent and bump>0.0:
+		bg = bg.lerp(PALE,bump/0.55)
+	box(r,bg,10,3 if active else 1,TEAL if active else Color("decfae"))
+	var max_level: int = Career.COSTS[i].size()
+	_icon(i,pos+Vector2(45,45))
+	words(NAMES[i],pos+Vector2(88,28),29,INK)
+	var step := minf(16.0,170.0/max_level)
+	for j in max_level:
+		box(Rect2(pos+Vector2(488+(j-max_level)*step,24),Vector2(step-4,10)),TEAL if book.levels[i]>j else Color("d2e0d8"),2)
+	words(book.description(i),pos+Vector2(88,64),23,Color("315762"))
+	var button := Rect2(pos+Vector2(r.size.x-185,18),Vector2(165,57))
+	if cost < 0:
+		words("MAX",button.get_center(),24,TEAL,1,DISPLAY)
+	else:
+		var color := GOLD if affordable else Color("dbe4df")
+		box(button,color,9,2,INK if affordable else Color("a6bcb5"))
+		words(Career.dollars(cost),button.get_center(),27,INK if affordable else Color("476677"),1,DISPLAY)
+
+
+func _icon(i: int, p: Vector2) -> void:
+	draw_circle(p,31.0,INK,true,-1,true)
+	match i:
+		0:
+			draw_line(p-Vector2(10,9),p+Vector2(10,11),CREAM,12,true)
+			draw_line(p-Vector2(6,6),p+Vector2(5,5),RED,15,true)
+			draw_line(p+Vector2(-20,1),p+Vector2(1,-20),GOLD,9,true)
+		1:
+			box(Rect2(p-Vector2(14,15),Vector2(28,33)),GOLD,5)
+			box(Rect2(p-Vector2(17,18),Vector2(34,8)),RED,3)
+			draw_line(p-Vector2(7,3),p+Vector2(7,-3),INK,3)
+			draw_line(p-Vector2(7,-5),p+Vector2(2,5),INK,3)
+		2:
+			for j in 6:
+				var a := Vector2.from_angle(j*TAU/6)
+				draw_line(p+a*5,p+a*20,CREAM,11,true)
+			draw_circle(p,15,GOLD,true,-1,true)
+			draw_circle(p,7,INK,true,-1,true)
+		3:
+			box(Rect2(p-Vector2(13,17),Vector2(17,30)),GOLD,3)
+			box(Rect2(p-Vector2(13,2),Vector2(32,16)),GOLD,5)
+			draw_line(p+Vector2(-14,14),p+Vector2(19,14),RED,6)
+			draw_line(p+Vector2(-15,-16),p+Vector2(6,-16),CREAM,6)
+		4:
+			draw_colored_polygon([p+Vector2(6,-21),p+Vector2(-16,3),p+Vector2(-2,3),p+Vector2(-7,21),p+Vector2(16,-4),p+Vector2(2,-4)],GOLD)

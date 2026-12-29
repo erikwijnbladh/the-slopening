@@ -13,6 +13,10 @@ var collider := CollisionShape3D.new()
 var sensitivity := 1.0
 var invert_y := false
 var bob := 1.0
+var boots := 0
+var thrust := 1.0
+var can_double := false
+var flying := false
 var move_speed := 4.65
 var jump_speed := 6.6
 var travel := 0.0
@@ -57,6 +61,9 @@ func _ready() -> void:
 func warp(to: Vector3, yaw: float, pitch: float) -> void:
 	position = to
 	velocity = Vector3.ZERO
+	flying = false
+	can_double = false
+	thrust = 1.0
 	rotation.y = deg_to_rad(yaw)
 	_pitch = deg_to_rad(pitch)
 	camera.rotation.x = _pitch
@@ -88,6 +95,8 @@ func move_player(dt: float) -> void:
 		collider.position.y = h * 0.5
 	_height = move_toward(_height, LOW if crouched else STAND, dt * 5.3)
 	var input := Input.get_vector("left", "right", "forward", "back")
+	move_speed = 4.65 + boots * 0.62
+	jump_speed = 6.6 if boots == 0 else 8.0
 	var speed := move_speed * (0.52 if crouched else (1.55 if Input.is_action_pressed("sprint") else 1.0))
 	var desired := transform.basis * Vector3(input.x, 0, input.y) * speed
 	var accel := dt * (39.0 if is_on_floor() else 14.0)
@@ -95,14 +104,28 @@ func move_player(dt: float) -> void:
 	velocity.z = move_toward(velocity.z, desired.z, accel)
 	_air = 0.0 if is_on_floor() else _air + dt
 	_jump_buffer = 0.13 if Input.is_action_just_pressed("jump") else _jump_buffer - dt
-	if _jump_buffer > 0.0 and _air < 0.12:
+	if is_on_floor():
+		can_double = boots >= 2
+		thrust = minf(1.0,thrust+dt*1.65)
+	flying = false
+	if _jump_buffer > 0.0 and (_air < 0.12 or can_double):
+		if _air >= 0.12:
+			can_double = false
 		velocity.y = jump_speed
 		_air = 1.0
 		_jump_buffer = 0.0
+	elif boots >= 3 and Input.is_action_pressed("jump") and thrust > 0.0:
+		flying = true
+		if boots == 3:
+			thrust = maxf(0.0,thrust-dt*0.52)
+		velocity.y = move_toward(velocity.y,6.45,dt*34.0)
 	else:
 		velocity.y = maxf(velocity.y - 20.0 * dt, -31.0)
 	var was_falling := -velocity.y
 	move_and_slide()
+	if position.y > 28.0:
+		position.y = 28.0
+		velocity.y = minf(velocity.y,0.0)
 	var dist := Vector2(position.x, position.z)
 	if dist.length() > 31.7:
 		dist = dist.limit_length(31.7)

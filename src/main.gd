@@ -3,17 +3,38 @@ extends Node
 const Terrain := preload("res://src/world/terrain.gd")
 const Island := preload("res://src/world/island.gd")
 const TradingPost := preload("res://src/world/trading_post.gd")
-const Vacuum := preload("res://src/effects/vacuum.gd")
 const Player := preload("res://src/play/player.gd")
 const Controls := preload("res://src/play/controls.gd")
+const Career := preload("res://src/play/career.gd")
+const Storage := preload("res://src/play/storage.gd")
+const Vacuum := preload("res://src/effects/vacuum.gd")
+const Suction := preload("res://src/effects/suction.gd")
+const Hud := preload("res://src/ui/hud.gd")
+const Shop := preload("res://src/ui/shop.gd")
+
+enum Mode { BEACH, SHOP, PAUSE }
 
 var island := Island.new()
 var terrain := Terrain.new()
 var post := TradingPost.new()
 var vacuum := Vacuum.new()
+var stream := Suction.new()
 var player := Player.new()
+var hud := Hud.new()
+var shop := Shop.new()
+var book := Career.new()
+var storage := Storage.new()
 var testing := false
+var mode := Mode.BEACH
 var cooldown := 0.0
+var charge := 1.0
+var can_cut := false
+var firing := false
+var returning := 0.0
+var auto_save := 0.0
+var save_blocked := false
+var last_sale := 0
+var _hold_off := false
 
 
 func _ready() -> void:
@@ -21,30 +42,202 @@ func _ready() -> void:
 	add_child(island)
 	island.build()
 	add_child(terrain)
-	terrain.build()
+	var data := {} if testing else storage.read()
+	if not data.is_empty():
+		if not terrain.build(data.volume) or data.full != terrain.field.full or data.mass != terrain.field.mass:
+			save_blocked = true
+			data = {}
+			terrain.field.generate()
+			terrain.flush()
+		else:
+			book.load_dict(data.career)
+	else:
+		save_blocked = not testing and storage.exists()
+		terrain.build()
 	add_child(post)
 	add_child(player)
 	player.camera.add_child(vacuum)
+	vacuum.equip(book.levels[0],false)
+	if data:
+		player.warp(data.position,data.yaw,data.pitch)
+	add_child(stream)
+	hud.book = book
+	shop.book = book
+	add_child(hud)
+	add_child(shop)
+	shop.visible = false
+	shop.leave.connect(resume)
+	shop.purchase.connect(purchase)
 	if not testing:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if save_blocked:
+		hud.alert("Could not read the save. Autosave disabled.",9)
+	elif data.get("fallback", false):
+		hud.alert("Restored your backup save",5)
 
 
-func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		player.look(event.screen_relative * player.sensitivity * 0.0021)
-		vacuum.sway = (vacuum.sway + event.screen_relative * 0.001).limit_length(0.14)
+func save_game() -> bool:
+	if save_blocked or testing:
+		return false
+	auto_save = 0.0
+	var ok := storage.write(book,terrain.field,player.position,player.rotation_degrees.y,player.camera.rotation_degrees.x)
+	if not ok:
+		hud.alert("Could not save your game",6)
+	return ok
+
+
+func _notification(what: int) -> void:
+	if not is_node_ready() or testing:
+		return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_game()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == Mode.BEACH:
+		pause_game()
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value)>0.36):
+		hud.is_pad = true
+	elif e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventKey:
+		hud.is_pad = false
+	shop.is_pad = hud.is_pad
+	if mode == Mode.SHOP:
+		shop.handle(e)
+		return
+	if e.is_action_pressed("pause"):
+		if mode == Mode.BEACH:
+			pause_game()
+		else:
+			resume()
+		return
+	if mode != Mode.BEACH:
+		return
+	if e is InputEventMouseMotion and (testing or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
+		player.look(e.screen_relative * player.sensitivity * 0.0021)
+		vacuum.sway = (vacuum.sway + e.screen_relative * 0.001).limit_length(0.14)
+	if e.is_action_pressed("use") and post.nearby(player.position):
+		enter_shop()
 
 
 func _physics_process(dt: float) -> void:
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not testing:
+	if mode != Mode.BEACH:
 		return
+	book.elapsed += dt
+	auto_save += dt
+	if auto_save>=22.0 and not testing:
+		save_game()
+	player.boots = book.levels[Career.Part.BOOTS]
 	player.move_player(dt)
-	vacuum.tick(dt, player, Input.is_action_pressed("vacuum"), terrain.field.cleared() * 1000)
-	cooldown -= dt
-	if Input.is_action_pressed("vacuum") and cooldown <= 0.0:
-		var hit := player.aim(3.65)
-		if hit and hit.collider.collision_layer == Terrain.SAND_LAYER:
-			terrain.field.scoop(hit.position - player.camera.global_basis.z * 0.06, 0.36)
-			cooldown = 0.26
+	if Input.is_action_pressed("return") and not post.nearby(player.position):
+		returning += dt / 0.76
+		if returning >= 1:
+			go_home()
+	else:
+		returning = 0.0
+	if _hold_off and not Input.is_action_pressed("vacuum"):
+		_hold_off = false
+	var press := Input.is_action_pressed("vacuum") and not _hold_off
+	var surge := Input.is_action_just_pressed("burst") and charge>=1.0 and book.pulse_radius()>0
+	firing = (press or surge) and book.fullness()<1.0 and returning<=0.0 and not book.finished
+	charge = minf(1.0,charge+dt/(10.0-book.levels[Career.Part.PULSE]))
+	cooldown = maxf(0.0,cooldown-dt)
+	aim_and_cut(firing, surge)
+	vacuum.tick(dt,player,firing,book.fullness())
+	stream.tick(dt,vacuum.mouth())
+	_refresh_hud(dt)
+
+
+func aim_and_cut(pressed: bool, big: bool) -> int:
+	var hit := player.aim(book.reach()+8.0)
+	can_cut = false
+	hud.focus = ""
+	if hit.is_empty():
+		return 0
+	var point: Vector3 = hit.position
+	var direction := -player.camera.global_basis.z
+	if hit.collider != post and hit.collider.collision_layer != Terrain.SAND_LAYER:
+		hud.focus = "stone"
+		return 0
+	if point.distance_to(player.camera.global_position) > book.reach():
+		hud.focus = "far"
+		return 0
+	if hit.collider == post:
+		hud.focus = "shop"
+		return 0
+	can_cut = true
+	if not pressed or (cooldown>0.0 and not big):
+		return 0
+	var radius := book.pulse_radius() if big else book.radius()
+	var depth := terrain.field.initial_height(point)-point.y
+	var center := point + direction * radius * (0.32 if big else 0.13)
+	var amount := terrain.field.scoop(center,radius)
+	if amount > 0:
+		if big:
+			charge = 0.0
+			book.bursts += 1
+		book.add_sand(amount,depth)
+		stream.burst(point,hit.normal,radius,depth,big)
+		vacuum.kick = 1.4 if big else 0.56
+		hud.flash = 1.0
+		cooldown = book.interval()
+	return amount
+
+
+func _refresh_hud(dt: float) -> void:
+	hud.progress = terrain.field.cleared()
+	hud.near_counter = post.nearby(player.position)
+	hud.active = firing
+	hud.returning = returning
+	hud.surge = charge
+	hud.thrust = player.thrust
+	var target := post.to_global(Vector3(-0.88,2.1,1.63))
+	if player.camera.is_position_behind(target):
+		var right := (target-player.camera.global_position).dot(player.camera.global_basis.x)>0
+		hud.home = hud.size * Vector2(2.0 if right else -1.0,0.52)
+	else:
+		hud.home = player.camera.unproject_position(target)
+	hud.tick(dt)
+
+
+func go_home() -> void:
+	returning = 0.0
+	player.warp(post.to_global(Vector3(0,0.045,4.14)),-64.0,-3.0)
+
+
+func enter_shop() -> void:
+	mode = Mode.SHOP
+	last_sale = book.sell()
+	firing = false
+	hud.hide()
+	shop.open(last_sale)
+	save_game()
+	if not testing:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func purchase(part: int) -> void:
+	if book.buy(part):
+		if part == Career.Part.NOZZLE:
+			vacuum.equip(book.levels[0])
+		shop.feedback(Shop.NAMES[part]+" fitted",part)
+		save_game()
+	else:
+		var price := book.price(part)
+		shop.feedback("Already fully upgraded" if price<0 else "Earn %s more" % Career.dollars(price-book.cash),-1)
+
+
+func pause_game() -> void:
+	mode = Mode.PAUSE
+	firing = false
+	save_game()
+	if not testing:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func resume() -> void:
+	mode = Mode.BEACH
+	_hold_off = true
+	shop.hide()
+	hud.show()
+	if not testing:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

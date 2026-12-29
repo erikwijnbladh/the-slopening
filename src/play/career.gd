@@ -1,0 +1,168 @@
+extends RefCounted
+## All prices are whole dollars. Sand earnings accumulate at full precision
+## until a sale. The same rules are used by the shop and the simulation tests.
+
+const Sand := preload("res://src/world/sand.gd")
+enum Part { NOZZLE, BIN, MOTOR, BOOTS, PULSE }
+const PARTS := ["Nozzle", "Bin", "Motor", "Boots", "Surge"]
+const COSTS := [
+	[15, 70, 235, 670, 1850, 4600, 9700, 18600, 32800],
+	[12, 35, 90, 225, 540, 1170, 2490, 4970, 9100, 15000, 23000],
+	[32, 155, 640, 2160, 7400],
+	[95, 690, 3250, 10200],
+	[290, 1450, 4900, 12500]
+]
+const TOOLS := ["Crumb Catcher", "Seat Sweeper", "Sock Thief", "Shop Vac", "Leaf Eater",
+		"Pool Pump", "Dune Bug", "Sandstorm", "Jet Intake", "The Undertow"]
+const RADII := [0.30, 0.365, 0.435, 0.52, 0.62, 0.745, 0.91, 1.115, 1.42, 2.10]
+const CAPACITY := [1.8, 3.2, 5.6, 9.6, 16, 28, 47, 78, 130, 220, 375, 650]
+const CADENCE := [0.38, 0.32, 0.27, 0.23, 0.19, 0.155]
+const BOOTS := ["Flip-flops", "Springs", "Air jump", "Thrusters", "Free flight"]
+const SURGE := [0.0, 1.68, 2.02, 2.45, 3.0]
+const FINAL_AT := 0.96
+
+var levels: Array[int] = [0,0,0,0,0]
+var cash := 0
+var sand_units := 0
+var sand_value := 0.0
+var bonus := 0
+var sold := 0
+var sales := 0
+var finds := {}
+var stamps := {}
+var elapsed := 0.0
+var finished := false
+var best_load := 0
+var bursts := 0
+
+
+func radius() -> float:
+	return RADII[levels[Part.NOZZLE]]
+
+
+func reach() -> float:
+	return 4.12 + levels[Part.NOZZLE] * 0.44 + levels[Part.MOTOR] * 0.49
+
+
+func interval() -> float:
+	return CADENCE[levels[Part.MOTOR]]
+
+
+func capacity() -> float:
+	return CAPACITY[levels[Part.BIN]]
+
+
+func amount() -> float:
+	return sand_units * Sand.PER_UNIT
+
+
+func fullness() -> float:
+	return minf(1.0, amount() / capacity())
+
+
+func pulse_radius() -> float:
+	return radius() * SURGE[levels[Part.PULSE]]
+
+
+func price(part: int) -> int:
+	if part < 0 or part >= PARTS.size() or levels[part] >= COSTS[part].size():
+		return -1
+	return COSTS[part][levels[part]]
+
+
+func description(part: int) -> String:
+	var i := levels[part]
+	if price(part) < 0:
+		return "Fully upgraded"
+	match part:
+		Part.NOZZLE:
+			return "%s   ·   %d → %d cm cut" % [TOOLS[i+1], roundi(RADII[i]*200), roundi(RADII[i+1]*200)]
+		Part.BIN:
+			return "Carry %s → %s m³ per trip" % [str(CAPACITY[i]),str(CAPACITY[i+1])]
+		Part.MOTOR:
+			return "%d%% faster   ·   +0.5 m reach" % roundi((CADENCE[i]/CADENCE[i+1]-1)*100)
+		Part.BOOTS:
+			return ["Run faster and jump higher", "Jump again in the air", "Hold jump to lift off", "Fly without running out of thrust"][i]
+		Part.PULSE:
+			return ["Unlock a charged blast of suction","Double-width power surge","Wider blast with faster recharge","Triple-width power surge"][i]
+	return ""
+
+
+func buy(part: int) -> bool:
+	var cost := price(part)
+	if finished or cost < 0 or cash < cost:
+		return false
+	cash -= cost
+	levels[part] += 1
+	return true
+
+
+func add_sand(units: int, depth: float) -> void:
+	var rate := 10.0 if depth < 0.75 else (13.0 if depth < 3.0 else (18.0 if depth < 7.0 else 26.0))
+	sand_units += units
+	sand_value += units * Sand.PER_UNIT * rate
+
+
+func appraise() -> int:
+	return bonus + (maxi(1, roundi(sand_value)) if sand_units > 0 else 0)
+
+
+func sell() -> int:
+	var gain := appraise()
+	if gain <= 0:
+		return 0
+	# A final scoop may crest the line. It is always paid for in full.
+	cash += gain
+	sales += 1
+	best_load = maxi(best_load, gain)
+	sold += sand_units
+	sand_units = 0
+	sand_value = 0.0
+	bonus = 0
+	return gain
+
+
+static func dollars(value: int) -> String:
+	var s := str(value)
+	var pos := s.length() - 3
+	while pos > 0:
+		s = s.insert(pos, ",")
+		pos -= 3
+	return "$" + s
+
+
+func to_dict() -> Dictionary:
+	return {
+		"levels": levels.duplicate(), "cash": cash, "sand_units": sand_units,
+		"sand_value": sand_value, "bonus": bonus, "sales": sales, "sold": sold,
+		"finds": finds.duplicate(), "stamps": stamps.duplicate(), "elapsed": elapsed,
+		"finished": finished, "best_load": best_load, "bursts": bursts
+	}
+
+
+func load_dict(data: Dictionary) -> bool:
+	var ranks = data.get("levels")
+	if not ranks is Array or ranks.size() != PARTS.size():
+		return false
+	for i in PARTS.size():
+		if typeof(ranks[i]) != TYPE_INT or ranks[i] < 0 or ranks[i] > COSTS[i].size():
+			return false
+	for key in ["cash","sand_units","bonus","sales","sold","best_load","bursts"]:
+		if typeof(data.get(key)) != TYPE_INT or data[key] < 0:
+			return false
+	for key in ["sand_value","elapsed"]:
+		if typeof(data.get(key)) != TYPE_FLOAT or not is_finite(data[key]) or data[key] < 0:
+			return false
+	if typeof(data.get("finished")) != TYPE_BOOL:
+		return false
+	for key in ["finds","stamps"]:
+		if not data.get(key) is Dictionary:
+			return false
+		for id in data[key]:
+			if typeof(id) != TYPE_INT or typeof(data[key][id]) != TYPE_BOOL:
+				return false
+	levels.assign(ranks)
+	for key in to_dict():
+		if key != "levels":
+			set(key, data[key])
+	return true

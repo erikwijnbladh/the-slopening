@@ -1,0 +1,140 @@
+extends "res://src/ui/drawing.gd"
+
+const Career := preload("res://src/play/career.gd")
+var book: Career
+var progress := 0.0
+var is_pad := false
+var focus := ""
+var near_counter := false
+var active := false
+var returning := 0.0
+var home := Vector2.ZERO
+var fill := 0.0
+var resetting := false
+var reticle := 0.0
+var flash := 0.0
+var surge := 1.0
+var thrust := 1.0
+var notice := ""
+var lifetime := 0.0
+var tip_time := 0.0
+var pickups := []
+
+
+func alert(message: String, seconds := 2.4) -> void:
+	notice = message
+	lifetime = seconds
+
+
+func pickup(message: String, special := false) -> void:
+	pickups.push_front([message,1.45,special])
+	if pickups.size()>3:
+		pickups.pop_back()
+
+
+func tick(dt: float) -> void:
+	lifetime = maxf(lifetime-dt,0.0)
+	tip_time += dt
+	flash = maxf(flash-dt*3.0,0)
+	fill = lerpf(fill,book.fullness(),1.0-exp(-dt*13))
+	reticle = lerpf(reticle,1.0 if active else 0.0,1.0-exp(-dt*16))
+	for i in range(pickups.size()-1,-1,-1):
+		pickups[i][1] -= dt
+		if pickups[i][1]<=0.0:
+			pickups.remove_at(i)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if not book:
+		return
+	var c := size*.5
+	var pct := minf(1.0,progress)*100
+	coin(Vector2(51,50),20)
+	words(Career.dollars(book.cash),Vector2(84,47),37,PAPER,0,DISPLAY,7)
+	words(("%.2f%%" if pct<1.0 else "%.1f%%") % pct,Vector2(size.x-34,44),33,PAPER,2,DISPLAY,6)
+	words("BEACH CLEAR",Vector2(size.x-34,81),19,PAPER,2,TEXT,5)
+	if not book.finished:
+		_bin()
+	if lifetime>0:
+		var reveal := clampf(lifetime*6.0,0.0,1.0)
+		var pos := Vector2(c.x,74.0-16.0*(1.0-reveal))
+		words(notice,pos,28,Color(PAPER,reveal),1,TEXT,6,Color(SHADOW,reveal*.83))
+	for i in pickups.size():
+		var p: Array = pickups[i]
+		var a := clampf(p[1]*3.6,0.0,1.0)
+		var offset := 55.0 + (1.45-float(p[1]))*21.0 + i*30.0
+		words(p[0], c-Vector2(0,offset),25,Color(GOLD if p[2] else PAPER,a),1,TEXT,5,Color(SHADOW,a*.85))
+	var full := book.fullness() >= 1.0
+	if not near_counter and (full or returning > 0):
+		_home()
+	# A dot stays precise at rest. The ring briefly grows with each cut.
+	var dot := GOLD if full or focus=="shop" else PAPER
+	draw_circle(c,4.6,SHADOW,true,-1,true)
+	draw_circle(c,2.85,dot,true,-1,true)
+	if reticle>0.02 or returning>0.0 or flash>0.0:
+		var r := 13.0+flash*6.0
+		var ending := TAU*returning if returning>0.0 else TAU
+		draw_arc(c,r,-PI*.5,ending-PI*.5,36,Color(SHADOW,.65),4.4,true)
+		draw_arc(c,r,-PI*.5,ending-PI*.5,36,GOLD if returning>0.0 else PAPER,2.1,true)
+	if returning > 0:
+		_prompt("", "Returning to the shack…")
+	elif near_counter:
+		var value := book.appraise()
+		var label := "Sell for %s & upgrade"%Career.dollars(value) if value>0 else "Upgrades"
+		_prompt("X" if is_pad else "E",label)
+	elif full:
+		_prompt("Y" if is_pad else "R", "Bin full   ·   Hold to return", GOLD)
+	elif book.finished:
+		pass
+	elif book.sales == 0 and book.sand_units == 0:
+		_prompt("RT" if is_pad else "LMB","Hold to vacuum sand")
+	elif focus == "far" and active:
+		_prompt("", "Move closer")
+	elif focus == "stone" and active:
+		_prompt("", "Solid ground")
+	elif book.sales == 0 and tip_time < 62:
+		words("Fill the bin, then sell at the shack",Vector2(c.x,size.y-64),25,PAPER,1,TEXT,5)
+	elif book.levels[4]>0 and book.bursts==0:
+		words(("LT" if is_pad else "RMB")+"   Power surge",Vector2(c.x,size.y-64),24,PAPER,1,TEXT,5)
+
+
+func _bin() -> void:
+	var p := Vector2(36,size.y-49)
+	var amount := roundi(fill*100)
+	var value := Career.dollars(book.appraise())
+	words("BIN   %d%%" % amount,p+Vector2(0,-35),25,PAPER,0,TEXT,5)
+	words(value,p+Vector2(228,-36),26,GOLD,2,TEXT,5)
+	box(Rect2(p-Vector2(2,2),Vector2(232,22)),SHADOW,6)
+	if fill>0.006:
+		box(Rect2(p+Vector2(2,2),Vector2(maxf(3.0,224*fill),14)),GOLD if fill<0.98 else Color("ff9153"),4)
+	if book.levels[4]>0:
+		var a := p-Vector2(0,83)
+		words("SURGE",a,19,PAPER,0,TEXT,5)
+		box(Rect2(a+Vector2(64,-5),Vector2(166,12)),SHADOW,4)
+		if surge>0.02:
+			box(Rect2(a+Vector2(66,-3),Vector2(162*surge,8)),PALE,3)
+	if thrust < 0.99:
+		var a := Vector2(size.x*.5-76,size.y-103)
+		box(Rect2(a,Vector2(152,11)),SHADOW,4)
+		if thrust > 0.02:
+			box(Rect2(a+Vector2(2,2),Vector2(148*thrust,7)),Color("92ebfb"),3)
+
+
+func _home() -> void:
+	var pos := home.clamp(Vector2(88,125),size-Vector2(88,130))
+	var arrow := Vector2.DOWN if home.is_equal_approx(pos) else (home-pos).normalized()
+	draw_circle(pos,22,INK,true,-1,true)
+	draw_circle(pos,19,GOLD,true,-1,true)
+	words("$",pos,24,INK,1,DISPLAY)
+	triangle(pos+arrow*26,arrow,7,GOLD)
+
+
+func _prompt(key: String, label: String, tint := PAPER) -> void:
+	var w := measure(label,25)
+	var p := size * .5 + Vector2(-w*.5,71)
+	if not key.is_empty():
+		var span := maxf(34,measure(key,22)+18)
+		p.x -= (span+11)*.5
+		p.x += keycap(p,key,tint) + 11
+	words(label,p,25,tint,0,TEXT,5)

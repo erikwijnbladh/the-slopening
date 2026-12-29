@@ -1,0 +1,91 @@
+extends MultiMeshInstance3D
+## Swirling grains follow a curved path from the ACTUAL impact to the moving
+## mouth of the tool. They keep travelling for a beat after the trigger lifts.
+const LIMIT := 560
+const SANDS := [Color("efc77a"),Color("e99c57"),Color("d87c4b"),Color("915043")]
+var rng := RandomNumberGenerator.new()
+var grains: Array[Chip] = []
+
+
+class Chip:
+	var start: Vector3
+	var axis: Vector3
+	var right: Vector3
+	var angle: float
+	var spin: float
+	var orbit: float
+	var scale: float
+	var age: float
+	var speed: float
+	var turn: Basis
+	var color: Color
+
+
+func _ready() -> void:
+	rng.randomize()
+	multimesh = MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	var shape := SphereMesh.new()
+	shape.radial_segments = 5
+	shape.rings = 2
+	shape.radius = 0.56
+	shape.height = 0.93
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.92
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	shape.material = mat
+	multimesh.mesh = shape
+	multimesh.instance_count = LIMIT
+	multimesh.visible_instance_count = 0
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	custom_aabb = AABB(Vector3(-48,-12,-48),Vector3(96,64,96))
+
+
+func burst(center: Vector3, normal: Vector3, radius: float, depth: float, big: bool) -> void:
+	var count := mini(LIMIT-grains.size(),int(52+radius*45) if not big else 340)
+	var base: Color = SANDS[0 if depth<0.7 else (1 if depth<3 else (2 if depth<7 else 3))]
+	var right := normal.cross(Vector3.UP if absf(normal.y)<0.89 else Vector3.FORWARD).normalized()
+	for i in count:
+		var chip := Chip.new()
+		chip.axis = normal
+		chip.right = right
+		chip.angle = rng.randf_range(0, TAU)
+		chip.orbit = sqrt(rng.randf()) * radius
+		chip.start = center + normal * rng.randf_range(0.005,0.055)
+		chip.spin = rng.randf_range(3.2,6.45)
+		chip.scale = rng.randf_range(0.016,0.064) * minf(2.4,sqrt(radius/0.4))
+		if i%6==0:
+			chip.scale *= 1.65
+		chip.age = -rng.randf_range(0.0,0.31)
+		chip.speed = rng.randf_range(1.9,3.8) * (0.72 if big else 1.0)
+		chip.turn = Basis.from_euler(Vector3(rng.randf()*6,rng.randf()*6,rng.randf()*6))
+		chip.color = base * rng.randf_range(0.76,1.34)
+		chip.color.a = 1.0
+		grains.append(chip)
+
+
+func tick(dt: float, destination: Vector3) -> void:
+	var index := 0
+	for i in range(grains.size()-1,-1,-1):
+		var g := grains[i]
+		g.age += dt*g.speed
+		var t := g.age
+		if t>=1:
+			grains.remove_at(i)
+			continue
+		if t<0:
+			continue
+		var u := 1.0-t
+		var a := g.angle + g.spin*t*t
+		var offset := g.right*cos(a) + g.axis.cross(g.right)*sin(a)
+		var point := g.start.lerp(destination,t*(.26+.74*t))
+		point += offset * g.orbit * u
+		point += (g.axis*.31 + Vector3.UP*.43) * sin(t*PI) * minf(1.4,g.start.distance_to(destination)*.34)
+		var scale_factor := g.scale * minf(1.0, u*2.9)
+		var turn := g.turn.rotated(g.axis, t*g.spin*2.5).scaled(Vector3.ONE*scale_factor)
+		multimesh.set_instance_transform(index,Transform3D(turn,point))
+		multimesh.set_instance_color(index,g.color)
+		index += 1
+	multimesh.visible_instance_count = index
