@@ -83,3 +83,8 @@ By default each take renders at 1920 × 1080 and skips existing frames.
 Use a fresh output directory for a new version of a shot. The full sequence
 is expensive on CPU. Use `--test` with specific frame numbers to check a
 camera or lighting change before committing to the render.
+
+For the last shot, `reflection.py` places a tiny striped planet, rings and a
+star field along the reflected viewing ray. Curved mirrors sit inside the
+duck's frames. The camera never sees the miniature directly. The first
+reflections arrive as the duck turns back, just before the last squeak.

@@ -7,6 +7,7 @@ import numpy as np
 from mathutils import Vector as V
 
 import inserts
+import reflection
 from inserts import st_smooth as ease
 import stage as st
 
@@ -97,6 +98,7 @@ def lagoon(take):
     st.prop("palm",(-1.85,-.54,-2.62),(0,4,-9),.29)
     floatie = st.add_obj("The last survivor")
     duck, shades = buoy(floatie)
+    satellite = reflection.rig(shades)
 
     def frame(i):
         u = i/149.0
@@ -118,6 +120,7 @@ def lagoon(take):
         st.pose(boat,(-3.92+.83*u,-.053+.021*sin(t*1.9),-12.31),(1.2,-61,4*nod),.157,i)
         eye = V((.056-.11*drift,.089+.142*drift,1.485-.195*drift))
         center = V((-.013,.191-.027*drift,0))
+        satellite(i,eye)
         st.lens(eye,center,47.9+1.93*drift,at+V((-.061,.223,.126)),7.1,
                 -2.57+4.18*drift-.72*sin(t*1.27),i)
 
