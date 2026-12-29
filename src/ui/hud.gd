@@ -30,6 +30,7 @@ var tip_time := 0.0
 var pickups := []
 var sand_grade := 0
 var grade_time := 0.0
+var blocked_time := 0.0
 var site := 0
 var site_lifetime := 0.0
 var site_progress := 0.0
@@ -72,6 +73,7 @@ func tick(dt: float) -> void:
 	site_lifetime = maxf(0,site_lifetime-dt)
 	if lifetime<=0:
 		souvenir_time = maxf(0,souvenir_time-dt)
+	blocked_time = blocked_time+dt if active and focus in ["far","stone"] else 0.0
 	tip_time += dt
 	flash = maxf(flash-dt*3.0,0)
 	fill = lerpf(fill,book.fullness(),1.0-exp(-dt*13))
@@ -105,8 +107,8 @@ func _draw() -> void:
 	for i in pickups.size():
 		var p: Array = pickups[i]
 		var a := clampf(p[1]*3.6,0.0,1.0)
-		var offset := 55.0 + (1.45-float(p[1]))*21.0 + i*30.0
-		words(p[0], c-Vector2(0,offset),25,Color(GOLD if p[2] else PAPER,a),1,TEXT,5,Color(SHADOW,a*.85))
+		var offset := 44.0 + (1.45-float(p[1]))*20.0 + i*32.0
+		words(p[0], c-Vector2(129,offset),25,Color(GOLD if p[2] else PAPER,a),2,TEXT,5,Color(SHADOW,a*.85))
 	var full := book.fullness() >= 1.0
 	var ready_to_finish := progress>=Career.FINAL_AT and not book.finished
 	if not near_counter and (full or returning > 0 or ready_to_finish):
@@ -148,9 +150,9 @@ func _draw() -> void:
 		pass
 	elif book.sales == 0 and book.sand_units == 0:
 		_prompt("RT" if is_pad else "LMB","Start vacuuming" if toggle else "Hold and sweep the sand")
-	elif focus == "far" and active:
+	elif focus == "far" and blocked_time>.45:
 		_prompt("", "Sweep sideways or step closer" if book.sales==0 else "Move closer")
-	elif focus == "stone" and active:
+	elif focus == "stone" and blocked_time>.45:
 		_prompt("", "Aim at sand")
 	elif book.sales == 0 and tip_time < 62:
 		var first := "Fill the bin, then sell at the shack"

@@ -3,7 +3,7 @@ extends MultiMeshInstance3D
 ## mouth of the tool. They keep travelling for a beat after the trigger lifts.
 const Career := preload("res://src/play/career.gd")
 const Sand := preload("res://src/world/sand.gd")
-const LIMIT := 640
+const LIMIT := 780
 const SANDS := [Color("efc77a"),Color("e99c57"),Color("d87c4b"),Color("915043")]
 var rng := RandomNumberGenerator.new()
 var grains: Array[Chip] = []
@@ -22,6 +22,7 @@ class Chip:
 	var turn: Basis
 	var color: Color
 	var drop := 0.0
+	var fine := false
 
 
 func _ready() -> void:
@@ -47,7 +48,7 @@ func _ready() -> void:
 
 
 func burst(center: Vector3, normal: Vector3, radius: float, depth: float, big: bool) -> void:
-	var count := mini(LIMIT-grains.size(),int(52+radius*45) if not big else 340)
+	var count := mini(LIMIT-grains.size(),int(89+radius*54) if not big else 390)
 	var base: Color = SANDS[Career.grade(depth)]
 	var right := normal.cross(Vector3.UP if absf(normal.y)<0.89 else Vector3.FORWARD).normalized()
 	for i in count:
@@ -63,6 +64,15 @@ func burst(center: Vector3, normal: Vector3, radius: float, depth: float, big: b
 			chip.scale *= 1.65
 		chip.age = -rng.randf_range(0.0,0.31)
 		chip.speed = rng.randf_range(1.9,3.8) * (0.72 if big else 1.0)
+		# Fine grains trace a continuous path into the intake, even as the
+		# heavier clods are still breaking off the face of the dune.
+		chip.fine = i%3==1
+		if chip.fine:
+			chip.scale = rng.randf_range(.012,.036)
+			chip.speed = rng.randf_range(2.35,6.25)
+			chip.age *= 1.43
+			chip.orbit *= .51
+			chip.spin *= 1.46
 		chip.turn = Basis.from_euler(Vector3(rng.randf()*6,rng.randf()*6,rng.randf()*6))
 		chip.color = base * rng.randf_range(0.76,1.34)
 		chip.color.a = 1.0
@@ -116,13 +126,21 @@ func tick(dt: float, destination: Vector3) -> void:
 		var u := 1.0-t
 		var a := g.angle + g.spin*t*t
 		var offset := g.right*cos(a) + g.axis.cross(g.right)*sin(a)
-		var point := g.start.lerp(destination,t*t*t if g.drop>0.0 else t*(.26+.74*t))
-		point += offset * g.orbit * u
+		var travel := t*t*t if g.drop>0.0 else t*(.26+.74*t)
+		var distance := g.start.distance_to(destination)
+		if g.fine:
+			# Spend more of each short flight near the nozzle. Otherwise
+			# perspective bunches every visible grain at the impact point.
+			travel = t/(t+u/(1.0+.78*distance))
+		var point := g.start.lerp(destination,travel)
+		point += offset * g.orbit * (1.0-travel if g.fine else u)
 		if g.drop>0.0:
 			point.y -= minf(g.drop,4.9*t*t)*smoothstep(0,.44,u)
+		elif g.fine:
+			point += (g.axis*.11+Vector3.UP*.17)*sin(travel*PI)*minf(1.0,distance*.36)
 		else:
-			point += (g.axis*.31 + Vector3.UP*.43) * sin(t*PI) * minf(1.4,g.start.distance_to(destination)*.34)
-		var scale_factor := g.scale * minf(1.0, u*2.9)
+			point += (g.axis*.31 + Vector3.UP*.43) * sin(t*PI) * minf(1.4,distance*.34)
+		var scale_factor := g.scale * minf(1.0, u*(6.4 if g.fine else 3.2))
 		var turn := g.turn.rotated(g.axis, t*g.spin*2.5).scaled(Vector3.ONE*scale_factor)
 		multimesh.set_instance_transform(index,Transform3D(turn,point))
 		multimesh.set_instance_color(index,g.color)
