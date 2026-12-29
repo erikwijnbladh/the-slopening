@@ -12,6 +12,7 @@ const Controls := preload("res://src/play/controls.gd")
 const Career := preload("res://src/play/career.gd")
 const Storage := preload("res://src/play/storage.gd")
 const Vacuum := preload("res://src/effects/vacuum.gd")
+const Sound := preload("res://src/effects/soundscape.gd")
 const Suction := preload("res://src/effects/suction.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const Shop := preload("res://src/ui/shop.gd")
@@ -25,6 +26,7 @@ var resort := Resort.new()
 var coast := Coast.new()
 var post := TradingPost.new()
 var vacuum := Vacuum.new()
+var sound := Sound.new()
 var stream := Suction.new()
 var player := Player.new()
 var hud := Hud.new()
@@ -66,7 +68,10 @@ func _ready() -> void:
 	add_child(resort)
 	resort.build(book,terrain.field)
 	resort.uncovered.connect(_on_open)
+	add_child(sound)
 	add_child(player)
+	player.stepped.connect(_step)
+	player.landed.connect(func(_speed: float): _step(true))
 	player.camera.add_child(vacuum)
 	vacuum.equip(book.levels[0],false)
 	if data:
@@ -156,7 +161,12 @@ func _physics_process(dt: float) -> void:
 	firing = (press or surge) and book.fullness()<1.0 and returning<=0.0 and not book.finished
 	charge = minf(1.0,charge+dt/(10.0-book.levels[Career.Part.PULSE]))
 	cooldown = maxf(0.0,cooldown-dt)
+	var previously_full := book.fullness()>=1.0
 	aim_and_cut(firing, surge)
+	if not previously_full and book.fullness()>=1.0:
+		sound.play("clack",.47,.85)
+		sound.play("bell",.32,1.15,.09)
+	sound.drive(firing,book.levels[0],book.levels[2],book.fullness(),player.position,player.flying)
 	vacuum.tick(dt,player,firing,book.fullness())
 	stream.tick(dt,vacuum.mouth())
 	finds.tick(dt,player.camera.global_position,vacuum.mouth())
@@ -193,8 +203,16 @@ func aim_and_cut(pressed: bool, big: bool) -> int:
 			book.bursts += 1
 		book.add_sand(amount,depth)
 		finds.sweep(center,radius)
-		resort.after_cut(center,radius)
+		if not terrain.field.fallen.is_empty():
+			finds.collapsed()
+			resort.after_cut(center,90.0)
+			var cave_in := terrain.field.fallen_units * Terrain.Sand.PER_UNIT
+			if cave_in >= 1.0:
+				hud.pickup("Cave-in   +%.1f m³" % cave_in,true)
+		else:
+			resort.after_cut(center,radius)
 		stream.burst(point,hit.normal,radius,depth,big)
+		sound.cut(big,terrain.field.fallen_units*Terrain.Sand.PER_UNIT)
 		vacuum.kick = 1.4 if big else 0.56
 		hud.flash = 1.0
 		cooldown = book.interval()
@@ -218,6 +236,7 @@ func _refresh_hud(dt: float) -> void:
 
 
 func go_home() -> void:
+	sound.play("whistle",.65)
 	returning = 0.0
 	player.warp(post.to_global(Vector3(0,0.045,4.14)),-64.0,-3.0)
 
@@ -225,6 +244,7 @@ func go_home() -> void:
 func enter_shop() -> void:
 	mode = Mode.SHOP
 	last_sale = book.sell()
+	sound.sale(last_sale)
 	firing = false
 	hud.hide()
 	shop.open(last_sale)
@@ -235,17 +255,20 @@ func enter_shop() -> void:
 
 func purchase(part: int) -> void:
 	if book.buy(part):
+		sound.upgrade()
 		if part == Career.Part.NOZZLE:
 			vacuum.equip(book.levels[0])
 		shop.feedback(Shop.NAMES[part]+" fitted",part)
 		save_game()
 	else:
+		sound.play("pop",.28,.6)
 		var price := book.price(part)
 		shop.feedback("Already fully upgraded" if price<0 else "Earn %s more" % Career.dollars(price-book.cash),-1)
 
 
 func pause_game() -> void:
 	mode = Mode.PAUSE
+	sound.stop_tool()
 	firing = false
 	save_game()
 	if not testing:
@@ -253,6 +276,7 @@ func pause_game() -> void:
 
 
 func resume() -> void:
+	sound.play("zip",.42,1.18)
 	mode = Mode.BEACH
 	_hold_off = true
 	shop.hide()
@@ -262,6 +286,7 @@ func resume() -> void:
 
 
 func _on_find(kind: int, value: int) -> void:
+	sound.pickup(kind)
 	var rare := kind < Finds.SPECIAL_COUNT
 	hud.pickup("%s   +%s" % [Finds.NAMES[kind],Career.dollars(value)],rare or kind==18)
 	if rare:
@@ -269,4 +294,11 @@ func _on_find(kind: int, value: int) -> void:
 
 
 func _on_open(index: int, value: int) -> void:
+	sound.play("bell",.57)
 	hud.alert("%s uncovered   ·   +%s" % [Places.NAMES[index],Career.dollars(value)],4.4)
+
+
+func _step(landing := false) -> void:
+	var p := player.position
+	var wood := post.nearby(p) and p.y>.09
+	sound.step(wood,landing)

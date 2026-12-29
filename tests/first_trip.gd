@@ -92,4 +92,8 @@ func go() -> void:
 		if FileAccess.file_exists(slot.path+suffix):
 			DirAccess.remove_absolute(slot.path+suffix)
 	print("First trip: ",failed," failures.")
+	game.set_physics_process(false)
+	game.sound.silence()
+	for i in 12:
+		await process_frame
 	quit(1 if failed>0 else 0)

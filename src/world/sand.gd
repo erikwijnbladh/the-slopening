@@ -15,13 +15,19 @@ const PLANE := ROW * (NZ + 3)
 const COUNT := PLANE * (NY + 3)
 const OFFSET := PLANE + ROW + 1
 const PER_UNIT := STEP * STEP * STEP / 255.0
-const UP_CHUNK := Vector3i(0, SIDE, 0)
+const NEIGHBORS := [1,-1,ROW,-ROW]
 
 var density := PackedByteArray()
 var heights := PackedFloat32Array()
 var full: int
 var mass: int
 var dirty: Dictionary[Vector3i, bool] = {}
+# Bit k corresponds to a solid sample at height k. The full vertical extent
+# fits in one 64-bit int, so a tunnel can disconnect several slabs at once.
+var columns := PackedInt64Array()
+var suspended: Dictionary[int,bool] = {}
+var fallen: Dictionary[int,int] = {}
+var fallen_units := 0
 
 
 ## Four overlapping dunes with a gently scalloped shoreline. The boardwalk and
@@ -46,6 +52,10 @@ static func height(x: float, z: float) -> float:
 func generate() -> void:
 	density.resize(COUNT)
 	density.fill(0)
+	columns.resize(PLANE)
+	columns.fill(0)
+	suspended.clear()
+	fallen.clear()
 	heights.resize(PLANE)
 	heights.fill(0)
 	dirty.clear()
@@ -55,7 +65,9 @@ func generate() -> void:
 			var h := height(x * STEP - HALF, z * STEP - HALF)
 			if h <= 0.0:
 				continue
-			heights[ROW + 1 + x + z * ROW] = h
+			var col := ROW + 1 + x + z * ROW
+			heights[col] = h
+			columns[col] = (1 << (floori(h/STEP) + 1))-1
 			var top := mini(NY - 2, ceili(h / STEP))
 			var i := OFFSET + x + z * ROW
 			for y in range(top + 1):
@@ -74,6 +86,10 @@ func generate() -> void:
 					var index := OFFSET+x+y*PLANE+z*ROW
 					full -= density[index]
 					density[index] = 0
+					var col := index % PLANE
+					columns[col] &= ~(1 << y)
+					if columns[col] & (columns[col]+1):
+						suspended[col] = true
 	mass = full
 	mark_surface()
 
@@ -81,11 +97,21 @@ func generate() -> void:
 func restore(data: PackedByteArray) -> bool:
 	if data.size() != COUNT:
 		return false
-	mass = 0
+	var restored_mass := 0
+	var restored := PackedInt64Array()
+	restored.resize(PLANE)
 	for i in COUNT:
 		if data[i] > density[i]:
 			return false
-		mass += data[i]
+		restored_mass += data[i]
+		if data[i]>=128:
+			restored[i%PLANE] |= 1 << (i/PLANE-1)
+	columns = restored
+	suspended.clear()
+	for i in PLANE:
+		if columns[i] & (columns[i]+1):
+			suspended[i] = true
+	mass = restored_mass
 	density = data
 	mark_surface()
 	return true
@@ -133,6 +159,9 @@ func value_at(p: Vector3) -> int:
 ## Smooth sphere subtraction. Return actual removed density, so a glancing pass
 ## on a rim earns less than a full bite and no sand can be sold twice.
 func scoop(at: Vector3, radius: float) -> int:
+	fallen.clear()
+	fallen_units = 0
+	var changed := false
 	var q := (at - ORIGIN) / STEP
 	var r := radius / STEP
 	var reach := r + 0.82
@@ -157,9 +186,17 @@ func scoop(at: Vector3, radius: float) -> int:
 				if d < old:
 					density[i] = d
 					delta += old - d
+					if d < 128 and old >= 128:
+						changed = true
+						var col := i % PLANE
+						columns[col] &= ~(1 << y)
+						_track(col)
 					low = low.min(Vector3i(x, y, z))
 					high = high.max(Vector3i(x, y, z))
 	if delta > 0:
+		if changed:
+			_disconnected()
+			delta += fallen_units + _crumbs(low,high)
 		mass -= delta
 		_mark_box(low, high)
 	return delta
@@ -172,3 +209,89 @@ func _mark_box(low: Vector3i, high: Vector3i) -> void:
 		for z in range(a.z, b.z + 1, SIDE):
 			for x in range(a.x, b.x + 1, SIDE):
 				dirty[Vector3i(x, y, z)] = true
+
+
+func _track(i: int) -> void:
+	# A column of the form 000111 has no gap between the top and the bed.
+	if columns[i] & (columns[i] + 1):
+		suspended[i] = true
+	else:
+		suspended.erase(i)
+
+
+func _disconnected() -> void:
+	if suspended.is_empty():
+		return
+	# Flood sideways from grounded spans. Only columns with an overhang can
+	# change, so the cost depends on the tunnels, not the size of the island.
+	var support := columns.duplicate()
+	var pending := suspended.keys()
+	for i: int in pending:
+		support[i] = (columns[i] ^ (columns[i]+1)) >> 1
+	var cursor := 0
+	while cursor < pending.size():
+		var i: int = pending[cursor]
+		cursor += 1
+		var reached := (support[i-1] | support[i+1] | support[i-ROW] | support[i+ROW]) & columns[i]
+		if (reached & ~support[i]) == 0:
+			continue
+		reached |= support[i]
+		while true:
+			var expanded := (reached | (reached<<1) | (reached>>1)) & columns[i]
+			if expanded == reached:
+				break
+			reached = expanded
+		support[i] = reached
+		for offset: int in NEIGHBORS:
+			var n := i+offset
+			if (reached & columns[n] & ~support[n]) != 0:
+				pending.append(n)
+	for i: int in suspended:
+		var floating := columns[i] & ~support[i]
+		if floating:
+			fallen[i] = floating
+	for i: int in fallen:
+		var mask := fallen[i]
+		columns[i] = support[i]
+		_track(i)
+		var lower := NY
+		var upper := 0
+		while mask:
+			var y := 0
+			while (mask & (1<<y)) == 0:
+				y += 1
+			var index := (y+1)*PLANE+i
+			fallen_units += density[index]
+			density[index] = 0
+			lower = mini(lower,y)
+			upper = maxi(upper,y)
+			mask &= ~(1<<y)
+		var x := i%ROW-1
+		var z := i/ROW-1
+		_mark_box(Vector3i(x,lower,z),Vector3i(x,upper,z))
+
+
+func _crumbs(low: Vector3i,high: Vector3i) -> int:
+	# A sample below the isosurface and without any solid neighbour can
+	# never create a visible face. Credit these grains to this cut too.
+	var total := 0
+	for z in range(maxi(0,low.z-1),mini(NZ,high.z+1)+1):
+		for x in range(maxi(0,low.x-1),mini(NX,high.x+1)+1):
+			var i := 1+x+(z+1)*ROW
+			var occupied := columns[i]|columns[i-1]|columns[i+1]|columns[i-ROW]|columns[i+ROW]
+			occupied |= (columns[i]<<1)|(columns[i]>>1)
+			for y in range(maxi(0,low.y-1),mini(NY,high.y+1)+1):
+				if not occupied & (1<<y):
+					var index := i+(y+1)*PLANE
+					total += density[index]
+					density[index] = 0
+	return total
+
+
+func fell_at(p: Vector3) -> bool:
+	var q := Vector3i(((p-ORIGIN)/STEP).round())
+	var i := 1+q.x+(q.z+1)*ROW
+	if not fallen.has(i):
+		return false
+	var occupied := fallen[i]
+	return ((occupied|(occupied<<1)|(occupied>>1)) & (1<<q.y)) != 0

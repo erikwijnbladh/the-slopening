@@ -179,17 +179,26 @@ func sweep(point: Vector3, radius: float) -> void:
 						_show_if_exposed(id)
 
 
+func collapsed() -> void:
+	for i in positions.size():
+		if not book.finds.has(i) and field.fell_at(positions[i]):
+			_take(i)
+
+
 func _take(id: int) -> void:
 	var kind := kinds[id]
 	book.finds[id] = true
-	var item := _model(id)
-	shown.erase(id)
+	
 	if kind != TUFT:
 		book.bonus += VALUES[kind]
 		picked_up.emit(kind,VALUES[kind])
 	if in_flight.size()>=26 and kind>=SPECIAL_COUNT:
-		item.queue_free()
+		if shown.has(id):
+			shown[id].queue_free()
+			shown.erase(id)
 		return
+	var item := _model(id)
+	shown.erase(id)
 	var f := Flight.new()
 	f.node = item
 	f.origin = positions[id]
