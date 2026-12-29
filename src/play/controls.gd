@@ -20,6 +20,23 @@ const PAD := {
 }
 
 
+# A mouse mode change can deliver the last cursor movement as camera
+# input, or move the highlight to the row under the recentered pointer.
+# Ignore only motion during the transition. Buttons still work immediately.
+static var _changed_on := -2
+
+
+static func capture(captured: bool) -> void:
+	var mode := Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode!=mode:
+		_changed_on = Engine.get_process_frames()
+		Input.mouse_mode = mode
+
+
+static func changing_mode() -> bool:
+	return Engine.get_process_frames()<=_changed_on+1
+
+
 static func setup(bindings: Dictionary = KEYS) -> void:
 	for action in KEYS.keys()+["pause"]:
 		if InputMap.has_action(action):

@@ -5,6 +5,7 @@ signal closed
 signal best_changed
 
 const Career := preload("res://src/play/career.gd")
+const Controls := preload("res://src/play/controls.gd")
 const Coast := preload("res://src/world/coast.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Player := preload("res://src/play/player.gd")
@@ -97,7 +98,7 @@ func _capture(on: bool) -> void:
 	if not on:
 		sound.stop_tool()
 	if not testing:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+		Controls.capture(on)
 
 
 func gallery() -> void:

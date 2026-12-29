@@ -167,7 +167,7 @@ func _ready() -> void:
 	else:
 		started = true
 		if not testing:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			Controls.capture(true)
 	if save_blocked:
 		hud.alert("Could not read the save. Autosave disabled.",9)
 	elif data.get("fallback", false):
@@ -200,6 +200,8 @@ func _notification(what: int) -> void:
 
 
 func _input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and Controls.changing_mode():
+		return
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value)>0.36):
 		hud.is_pad = true
 	elif e is InputEventMouseButton or (e is InputEventMouseMotion and e.relative.length_squared()>0.0) or e is InputEventKey:
@@ -433,7 +435,7 @@ func enter_shop() -> void:
 	fire_stop()
 	hud.hide()
 	if not testing:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		Controls.capture(false)
 	if book.finished:
 		_show_receipt()
 		return
@@ -489,7 +491,7 @@ func guide() -> void:
 	sound.play("zip",.42,1.04)
 	journal.open()
 	if not testing:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		Controls.capture(false)
 
 
 func pause_game() -> void:
@@ -500,7 +502,7 @@ func pause_game() -> void:
 	fire_stop()
 	save_game()
 	if not testing:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		Controls.capture(false)
 
 
 func resume() -> void:
@@ -519,7 +521,7 @@ func resume() -> void:
 	shop.hide()
 	hud.show()
 	if not testing:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		Controls.capture(true)
 
 
 func confirm_finish() -> void:
@@ -722,7 +724,7 @@ func title() -> void:
 	_slots()
 	menu.open("title")
 	if not testing:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		Controls.capture(false)
 
 
 func fire_stop() -> void:

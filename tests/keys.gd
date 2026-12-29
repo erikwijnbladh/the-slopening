@@ -123,5 +123,32 @@ func go() -> void:
 	for i in 3:
 		Controls.setup()
 	verify(InputMap.action_get_events("vacuum").size()==2,"Reload does not duplicate bindings")
+	# The pointer can report a last movement as it is recentered on
+	# desktop. Reproduce the sequence without moving a real cursor.
+	game.resume()
+	var motion := InputEventMouseMotion.new()
+	motion.screen_relative = Vector2(-6,446)
+	motion.relative = motion.screen_relative
+	var view := game.player.camera.rotation.x
+	Controls._changed_on = Engine.get_process_frames()
+	game._input(motion)
+	verify(is_equal_approx(game.player.camera.rotation.x,view),"Ignore old menu motion on capture")
+	for i in 3:
+		await process_frame
+	motion.screen_relative = Vector2(0,20)
+	game._input(motion)
+	verify(game.player.camera.rotation.x<view,"Real motion resumes after capture")
+	game.enter_shop()
+	game.shop.selected = 0
+	Controls._changed_on = Engine.get_process_frames()
+	motion.position = game.shop.origin()+game.shop._row(2).get_center()
+	game._input(motion)
+	verify(game.shop.selected==0,"Recentering cannot change the highlighted upgrade")
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = game.shop.origin()+game.shop._back().get_center()
+	game._input(press)
+	verify(game.mode==Game.Mode.BEACH,"Clicks still work during the handoff")
 	print("Keyboard controls: ",failed," failures.")
 	quit(1 if failed>0 else 0)
