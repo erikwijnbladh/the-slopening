@@ -37,6 +37,7 @@ var slot_titles: Array[String] = ["","",""]
 var slot_used: Array[bool] = [false,false,false]
 var resetting := 0
 var notice := ""
+var settings_failed := false
 var _repeat := 0.0
 var _shade: GradientTexture2D
 
@@ -214,6 +215,8 @@ func _draw() -> void:
 		_card(root+Vector2(80,34),Vector2(628,706),"ON A BREAK")
 	else:
 		var titles := {"slots":"SAVE FILES","options":"OPTIONS","controls":"HOW TO PLAY","credits":"CREDITS","erase":"START OVER?"}
+		if settings_failed:
+			titles.options = "OPTIONS   ·   CHANGES UNSAVED"
 		_card(root,Vector2(788,778),titles.get(page,""))
 	match page:
 		"pause":

@@ -1,6 +1,6 @@
 extends RefCounted
 
-const PATH := "user://options.cfg"
+const Storage := preload("res://src/play/storage.gd")
 const NAMES := ["Music", "Sound effects", "Waves", "Look speed", "Invert vertical look",
 		"Vacuum trigger", "Camera motion", "Field of view", "Shadows & smoothing", "Display"]
 const MAXIMA := [20,20,20,24,1,1,2,12,2,1]
@@ -8,7 +8,7 @@ const DEFAULTS := [9,17,18,8,0,0,2,6,1,0]
 
 var values: Array[int] = []
 var slot := 0
-var path := PATH
+var path := Storage.directory.path_join("options.cfg")
 
 
 func _init() -> void:
@@ -28,12 +28,18 @@ func read() -> void:
 			values[i] = clampi(v,0,MAXIMA[i])
 
 
-func write() -> void:
+func write() -> bool:
+	var folder := DirAccess.open(path.get_base_dir())
+	if not folder:
+		return false
 	var cfg := ConfigFile.new()
 	cfg.set_value("game","slot",slot)
 	for i in values.size():
 		cfg.set_value("settings",NAMES[i],values[i])
-	cfg.save(path)
+	var name := path.get_file()
+	if cfg.save(path+".tmp")!=OK:
+		return false
+	return folder.rename(name+".tmp",name)==OK
 
 
 func label(i: int) -> String:

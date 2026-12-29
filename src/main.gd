@@ -692,8 +692,7 @@ func _menu_action(key: String) -> void:
 		"restore":
 			prefs.values.assign(Preferences.DEFAULTS)
 			prefs.apply(self,true,not testing)
-			if not testing:
-				prefs.write()
+			menu.settings_failed = not testing and not prefs.write()
 			menu.queue_redraw()
 		"flip":
 			sound.play("zip",.21,1.28)
@@ -706,12 +705,21 @@ func _menu_action(key: String) -> void:
 					return
 				if testing:
 					return
-				if reset and not Storage.new(Storage.file_for(id)).retire():
-					menu.notice = "Could not replace the file."
-					title()
-					return
+				# Reload reads the selected slot from disk. Persist that choice
+				# before touching a save or leaving the current scene.
+				var old_slot := prefs.slot
 				prefs.slot = id
-				prefs.write()
+				if not prefs.write():
+					prefs.slot = old_slot
+					title()
+					menu.notice = "Could not select that save. Check your storage."
+					return
+				if reset and not Storage.new(Storage.file_for(id)).retire():
+					prefs.slot = old_slot
+					prefs.write()
+					title()
+					menu.notice = "Could not replace the file."
+					return
 				get_tree().root.set_meta("launch_beach",true)
 				sound.silence()
 				get_tree().reload_current_scene()
@@ -720,7 +728,8 @@ func _menu_action(key: String) -> void:
 func _adjust_setting(index: int, step: int) -> void:
 	prefs.adjust(index,step)
 	prefs.apply(self,index==8,index==9 and not testing)
-	if not testing:
-		prefs.write()
+	menu.settings_failed = not testing and not prefs.write()
+	if menu.settings_failed and mode==Mode.BEACH:
+		hud.alert("Could not save options")
 	sound.play("switch",.23,1.16)
 	menu.queue_redraw()

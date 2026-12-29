@@ -8,12 +8,16 @@ const VERSION := 1
 const MAGIC := "COVE"
 const MAX_HEADER := 1048576
 
+# Keep settings and all three slots in one directory. The relaunch test
+# redirects this to a fresh subdirectory before opening the real main scene.
+static var directory := "user://"
+
 var path: String
 var keep_backup := false
 
 
-func _init(filename := "user://island.sav") -> void:
-	path = filename
+func _init(filename := "") -> void:
+	path = file_for(0) if filename.is_empty() else filename
 
 
 func write(book: Career, field: Sand, point: Vector3, yaw: float, pitch: float, low := false, ticket := {}) -> bool:
@@ -115,7 +119,7 @@ func _safe_pose(data: Dictionary) -> bool:
 
 
 static func file_for(slot: int) -> String:
-	return "user://island.sav" if slot==0 else "user://island%d.sav"%(slot+1)
+	return directory.path_join("island.sav" if slot==0 else "island%d.sav"%(slot+1))
 
 
 ## Explicitly starting over retires the old pair. Keep one previous
