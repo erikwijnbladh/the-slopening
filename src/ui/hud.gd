@@ -70,7 +70,8 @@ func _draw() -> void:
 		var offset := 55.0 + (1.45-float(p[1]))*21.0 + i*30.0
 		words(p[0], c-Vector2(0,offset),25,Color(GOLD if p[2] else PAPER,a),1,TEXT,5,Color(SHADOW,a*.85))
 	var full := book.fullness() >= 1.0
-	if not near_counter and (full or returning > 0):
+	var ready_to_finish := progress>=Career.FINAL_AT and not book.finished
+	if not near_counter and (full or returning > 0 or ready_to_finish):
 		_home()
 	if waypoint>=0 and not full and returning<=0.0:
 		_waypoint()
@@ -88,9 +89,15 @@ func _draw() -> void:
 	elif near_counter:
 		var value := book.appraise()
 		var label := "Sell for %s & upgrade"%Career.dollars(value) if value>0 else "Upgrades"
+		if ready_to_finish:
+			label = "Sell & finish the beach"
+		elif book.finished:
+			label = "View resort report"
 		_prompt("X" if is_pad else "E",label)
 	elif full:
 		_prompt("Y" if is_pad else "R", "Bin full   ·   Hold to return", GOLD)
+	elif ready_to_finish and not active:
+		_prompt("Y" if is_pad else "R", "Final sweep   ·   Hold to return", GOLD)
 	elif focus=="item" and not active:
 		_prompt("RT" if is_pad else "LMB","Vacuum find", GOLD)
 	elif book.finished:

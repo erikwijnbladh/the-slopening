@@ -122,6 +122,14 @@ func sell() -> int:
 	return gain
 
 
+func earnings() -> int:
+	var total := cash
+	for i in levels.size():
+		for j in levels[i]:
+			total += COSTS[i][j]
+	return total
+
+
 static func dollars(value: int) -> String:
 	var s := str(value)
 	var pos := s.length() - 3

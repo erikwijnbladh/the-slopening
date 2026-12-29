@@ -139,6 +139,18 @@ func mark_surface() -> void:
 					dirty[Vector3i(x, y, z)] = true
 
 
+func clear_remaining() -> int:
+	var removed := mass
+	mass = 0
+	density.fill(0)
+	columns.fill(0)
+	suspended.clear()
+	fallen.clear()
+	fallen_units = 0
+	dirty.clear()
+	return removed
+
+
 func cleared() -> float:
 	return 1.0 - float(mass) / full
 

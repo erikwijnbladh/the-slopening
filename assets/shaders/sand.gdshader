@@ -6,10 +6,16 @@ uniform vec3 crust : source_color = vec3(0.935, 0.797, 0.568);
 uniform vec3 amber : source_color = vec3(0.773, 0.51, 0.32);
 uniform vec3 coral : source_color = vec3(0.745, 0.385, 0.247);
 uniform vec3 dark : source_color = vec3(0.405, 0.238, 0.228);
+// North-to-south collection wave, enabled only for the last sweep.
+uniform float sweep_z = -100.0;
 varying vec3 pos;
 varying vec3 norm;
 
 void vertex() {
+	if (sweep_z > -40.0) {
+		float push = smoothstep(0.0, 3.75, sweep_z - VERTEX.z);
+		VERTEX.y = mix(VERTEX.y, -0.75, push);
+	}
 	pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	norm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }

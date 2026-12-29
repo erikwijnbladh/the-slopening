@@ -94,6 +94,8 @@ func _read_file(filename: String) -> Dictionary:
 	var book := Career.new()
 	if not book.load_dict(data.career):
 		return {}
+	if data.mass < 0 or data.full<=0 or (book.finished and (book.sand_units!=0 or data.mass!=0)):
+		return {}
 	if book.sold + book.sand_units != data.full - data.mass:
 		return {}
 	var volume := compressed.decompress(Sand.COUNT,FileAccess.COMPRESSION_ZSTD)

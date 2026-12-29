@@ -16,6 +16,8 @@ const Sound := preload("res://src/effects/soundscape.gd")
 const Suction := preload("res://src/effects/suction.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const Preferences := preload("res://src/play/preferences.gd")
+const LastSweep := preload("res://src/effects/last_sweep.gd")
+const Receipt := preload("res://src/ui/receipt.gd")
 const Journal := preload("res://src/ui/journal.gd")
 const Menu := preload("res://src/ui/menu.gd")
 const Shop := preload("res://src/ui/shop.gd")
@@ -36,6 +38,9 @@ var player := Player.new()
 var hud := Hud.new()
 var menu := Menu.new()
 var journal := Journal.new()
+var sweep := LastSweep.new()
+var receipt := Receipt.new()
+var finale_time := 0.0
 var prefs := Preferences.new()
 var title_cam := Camera3D.new()
 var panorama := 0.0
@@ -104,6 +109,14 @@ func _ready() -> void:
 	shop.visible = false
 	shop.leave.connect(resume)
 	shop.purchase.connect(purchase)
+	shop.requested_sweep.connect(confirm_finish)
+	add_child(sweep)
+	receipt.book = book
+	receipt.field = terrain.field
+	receipt.finds = finds
+	add_child(receipt)
+	receipt.hide()
+	receipt.chosen.connect(_final_action)
 	add_child(title_cam)
 	title_cam.fov = 62
 	title_cam.far = 450
@@ -170,8 +183,12 @@ func _input(e: InputEvent) -> void:
 	shop.is_pad = hud.is_pad
 	menu.is_pad = hud.is_pad
 	journal.is_pad = hud.is_pad
+	receipt.is_pad = hud.is_pad
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F11:
 		_adjust_setting(9,1)
+		return
+	if mode == Mode.FINALE:
+		receipt.handle(e)
 		return
 	if mode == Mode.JOURNAL:
 		journal.handle(e)
@@ -206,11 +223,12 @@ func _input(e: InputEvent) -> void:
 func _physics_process(dt: float) -> void:
 	if mode != Mode.BEACH:
 		return
-	book.elapsed += dt
+	if not book.finished:
+		book.elapsed += dt
 	auto_save += dt
 	if auto_save>=22.0 and not testing:
 		save_game()
-	player.boots = book.levels[Career.Part.BOOTS]
+	player.boots = 4 if book.finished else book.levels[Career.Part.BOOTS]
 	player.move_player(dt)
 	if Input.is_action_pressed("return") and not post.nearby(player.position):
 		returning += dt / 0.76
@@ -224,8 +242,8 @@ func _physics_process(dt: float) -> void:
 	if book.fullness()>=1.0 or returning>0.0:
 		sticky = false
 	var press := (sticky if prefs.values[5] else Input.is_action_pressed("vacuum")) and not _hold_off
-	var surge := Input.is_action_just_pressed("burst") and charge>=1.0 and book.pulse_radius()>0
-	firing = (press or surge) and book.fullness()<1.0 and returning<=0.0 and not book.finished
+	var surge := Input.is_action_just_pressed("burst") and charge>=1.0 and book.pulse_radius()>0 and not book.finished
+	firing = (press or surge) and book.fullness()<1.0 and returning<=0.0
 	charge = minf(1.0,charge+dt/(10.0-book.levels[Career.Part.PULSE]))
 	cooldown = maxf(0.0,cooldown-dt)
 	pickup_cooldown = maxf(0.0,pickup_cooldown-dt)
@@ -270,6 +288,7 @@ func aim_and_cut(pressed: bool, big: bool) -> int:
 	var radius := book.pulse_radius() if big else book.radius()
 	var depth := terrain.field.initial_height(point)-point.y
 	var center := point + direction * radius * (0.32 if big else 0.13)
+	var before := terrain.field.cleared()
 	var amount := terrain.field.scoop(center,radius)
 	if amount > 0:
 		if big:
@@ -290,6 +309,9 @@ func aim_and_cut(pressed: bool, big: bool) -> int:
 		vacuum.kick = 1.4 if big else 0.56
 		hud.flash = 1.0
 		cooldown = book.interval()
+		if before<Career.FINAL_AT and terrain.field.cleared()>=Career.FINAL_AT:
+			sound.play("bell",.57,1.08)
+			hud.alert("Final sweep unlocked   ·   Return to the shack",6.0)
 	return amount
 
 
@@ -318,16 +340,19 @@ func go_home() -> void:
 
 
 func enter_shop() -> void:
-	mode = Mode.SHOP
 	sticky = false
-	last_sale = book.sell()
-	sound.sale(last_sale)
-	firing = false
+	fire_stop()
 	hud.hide()
-	shop.open(last_sale)
-	save_game()
 	if not testing:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if book.finished:
+		_show_receipt()
+		return
+	mode = Mode.SHOP
+	last_sale = book.sell()
+	sound.sale(last_sale)
+	shop.open(last_sale,terrain.field.cleared()>=Career.FINAL_AT)
+	save_game()
 
 
 func purchase(part: int) -> void:
@@ -375,6 +400,10 @@ func resume() -> void:
 	vacuum.show()
 	menu.hide()
 	journal.hide()
+	receipt.hide()
+	sweep.stop()
+	stream.show()
+	finds.show()
 	_hold_off = Input.is_action_pressed("vacuum")
 	shop.hide()
 	hud.show()
@@ -382,10 +411,106 @@ func resume() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+func confirm_finish() -> void:
+	if mode!=Mode.SHOP or terrain.field.cleared()<Career.FINAL_AT or book.finished:
+		return
+	mode = Mode.FINALE
+	sound.play("zip",.42,1.04)
+	shop.hide()
+	receipt.open(Receipt.Page.CONFIRM)
+
+
+func _final_action(action: String) -> void:
+	match action:
+		"shop":
+			receipt.hide()
+			shop.show()
+			mode = Mode.SHOP
+		"launch":
+			if receipt.page!=Receipt.Page.CONFIRM:
+				return
+			finale_time = 0.0
+			vacuum.hide()
+			stream.hide()
+			finds.hide()
+			player.light.hide()
+			terrain.flush()
+			sweep.begin(title_cam,terrain.field,terrain.material,prefs.values[6]*.5)
+			receipt.open(Receipt.Page.SWEEP)
+			if prefs.values[6]==0:
+				_show_receipt()
+				return
+			sound.drive(true,9,5,0.0,player.position,false)
+			sound.cut(true,4.0)
+			sound.play("launch",.72,.88)
+		"skip":
+			_show_receipt()
+		"explore":
+			go_home()
+			player.warp(Vector3(1.52,0.2,24.1),9.0,6.0)
+			resume()
+			hud.alert("Unlimited flight    ·    Hold "+("A" if hud.is_pad else "Space")+" to fly",4.4)
+		"title":
+			if save_game() or testing:
+				sweep.stop()
+				receipt.hide()
+				finds.show()
+				stream.show()
+				title()
+			else:
+				receipt.can_save = false
+				receipt.queue_redraw()
+
+
+func _final_frame(dt: float) -> void:
+	finale_time += dt
+	sweep.frame(minf(finale_time,LastSweep.DURATION))
+	if finale_time>=LastSweep.SETTLE_AT and not book.finished:
+		_settle()
+	if finale_time>=LastSweep.DURATION:
+		_show_receipt()
+
+
+func _settle() -> void:
+	if book.finished:
+		return
+	var rest := terrain.finish()
+	book.add_sand(rest,0)
+	resort.after_cut(Vector3.ZERO,90.0)
+	last_sale = book.sell()
+	book.finished = true
+	sound.sale(last_sale)
+	sound.play("bell",.53,1.04,.43)
+	sound.play("duck",.34,.87,.7)
+	finds.open_resort()
+	journal.pin = -1
+	hud.pickups.clear()
+	hud.lifetime = 0.0
+	hud.fill = 0.0
+	receipt.can_save = save_game() or testing
+
+
+func _show_receipt() -> void:
+	mode = Mode.FINALE
+	vacuum.hide()
+	stream.hide()
+	finds.hide()
+	player.light.hide()
+	_settle()
+	title_cam.make_current()
+	sweep.camera = title_cam
+	sweep.paint = terrain.material
+	sweep.frame(LastSweep.DURATION)
+	sweep.stop()
+	receipt.open(Receipt.Page.RECEIPT)
+
+
 func _on_find(kind: int, value: int) -> void:
 	sound.pickup(kind)
 	var rare := kind < Finds.SPECIAL_COUNT
 	hud.pickup("%s   +%s" % [Finds.NAMES[kind],Career.dollars(value)],rare or kind==18)
+	if book.finished:
+		save_game()
 	if rare:
 		hud.alert("Souvenir  %d / %d    ·    %s   Island guide" % [finds.count_special(),Finds.SPECIAL_COUNT,"View" if hud.is_pad else "Tab"],3.2)
 
@@ -402,6 +527,8 @@ func _step(landing := false) -> void:
 
 
 func _process(dt: float) -> void:
+	if mode==Mode.FINALE and receipt.page==Receipt.Page.SWEEP:
+		_final_frame(dt)
 	if mode==Mode.MENU and menu.home=="title":
 		panorama += dt*prefs.values[6]*.5
 		_pan_camera()
@@ -413,6 +540,7 @@ func _pan_camera() -> void:
 
 
 func title() -> void:
+	title_cam.fov = 62
 	mode = Mode.MENU
 	sticky = false
 	fire_stop()

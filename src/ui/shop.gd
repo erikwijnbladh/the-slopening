@@ -2,6 +2,7 @@ extends "res://src/ui/drawing.gd"
 
 signal purchase(part: int)
 signal leave
+signal requested_sweep
 
 const Career := preload("res://src/play/career.gd")
 const NAMES := ["Wider nozzle","Bigger bin","Stronger motor","Beach boots","Power surge"]
@@ -16,10 +17,11 @@ var elapsed := 0.0
 var spent := -1
 var bump := 0.0
 var is_pad := false
-var mouse := false
+var final_available := false
 
 
-func open(value: int) -> void:
+func open(value: int, can_finish := false) -> void:
+	final_available = can_finish
 	income = value
 	message = ""
 	spent = -1
@@ -30,6 +32,8 @@ func open(value: int) -> void:
 		if book.price(i)>0 and book.price(i)<=book.cash:
 			selected = i
 			break
+	if final_available:
+		selected = NAMES.size()+1
 	visible = true
 	queue_redraw()
 
@@ -62,28 +66,33 @@ func _back() -> Rect2:
 	return Rect2(WIDTH-242,674,216,47)
 
 
+func _sweep() -> Rect2:
+	return Rect2(26,674,298,47)
+
+
 func handle(e: InputEvent) -> void:
+	var count := NAMES.size() + 1 + int(final_available)
 	if e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel") or (e.is_action_pressed("use") and elapsed>.18):
 		leave.emit()
 		return
 	if e.is_action_pressed("ui_down",true) or e.is_action_pressed("back",true):
-		selected = (selected+1) % (NAMES.size()+1)
-		mouse = false
+		selected = (selected+1) % count
 	elif e.is_action_pressed("ui_up",true) or e.is_action_pressed("forward",true):
-		selected = posmod(selected-1,NAMES.size()+1)
-		mouse = false
+		selected = posmod(maxi(0,selected)-1,count)
 	elif e.is_action_pressed("ui_accept"):
 		_activate()
 	elif e is InputEventMouse:
 		var p: Vector2 = e.position - origin()
-		mouse = true
 		var index := -1
 		for i in NAMES.size():
 			if _row(i).has_point(p):
 				index = i
 		if _back().has_point(p):
 			index = NAMES.size()
-		selected = index
+		if final_available and _sweep().has_point(p):
+			index = NAMES.size()+1
+		if index>=0 and (e is InputEventMouseMotion or e.pressed):
+			selected = index
 		if e is InputEventMouseButton and e.pressed:
 			if e.button_index == MOUSE_BUTTON_LEFT and index >= 0:
 				_activate()
@@ -95,6 +104,8 @@ func handle(e: InputEvent) -> void:
 func _activate() -> void:
 	if selected == NAMES.size():
 		leave.emit()
+	elif final_available and selected==NAMES.size()+1:
+		requested_sweep.emit()
 	elif selected>=0 and selected<NAMES.size():
 		purchase.emit(selected)
 
@@ -127,7 +138,12 @@ func _draw() -> void:
 	box(back,GOLD if picked else INK,8)
 	words("Back to beach",back.get_center()+Vector2(16,0),23,INK if picked else CREAM,1)
 	keycap(back.position+Vector2(6,23),"B" if is_pad else "ESC",CREAM,17)
-	words("Choose a part to buy it",Vector2(33,696),21,Color("586b65"))
+	if final_available:
+		var sweep := _sweep()
+		box(sweep,GOLD if selected==NAMES.size()+1 else RED,8,2)
+		words("Finish the beach",sweep.get_center(),25,INK if selected==NAMES.size()+1 else PAPER,1)
+	else:
+		words("Choose a part to buy it",Vector2(33,696),21,Color("586b65"))
 	draw_set_transform(Vector2.ZERO)
 
 

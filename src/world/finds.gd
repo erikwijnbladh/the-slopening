@@ -27,6 +27,16 @@ const SPECIAL := [
 	Vector3(3.77,2.6,-16.31),Vector3(-3.48,1.35,0.46),
 	Vector3(9.26,0.82,-14.53),Vector3(0.06,1.61,-2.16)
 ]
+# After opening day the grounds crew sets any unclaimed souvenirs in
+# accessible spots at their original sites. Keep their stable save IDs.
+const LOST := [
+	Vector3(-.15,.16,25.11),Vector3(-1.72,.05,22.58),
+	Vector3(-9.24,.05,16.0),Vector3(-12.2,.10,14.61),
+	Vector3(-9.66,.14,6.65),Vector3(-16.13,1.32,1.89),
+	Vector3(11.45,.31,12.41),Vector3(14.69,.24,11.56),
+	Vector3(3.77,.08,-14.38),Vector3(-3.48,.21,.46),
+	Vector3(9.26,.24,-14.53),Vector3(.06,1.45,-5.24)
+]
 const NOTES := [
 	"Employee of the month. Every month since the flood.",
 	"The matching right one is still on holiday.",
@@ -73,6 +83,9 @@ func build(career: Career, volume: Sand, wind: Material) -> void:
 	book = career
 	field = volume
 	leaves = wind
+	if book.finished:
+		open_resort()
+		return
 	for i in SPECIAL_COUNT:
 		_place(SPECIAL[i],i,false,Vector3(0,-0.65,0))
 	# A handful of finds lead the eye from the first little bite up the beach.
@@ -103,6 +116,23 @@ func build(career: Career, volume: Sand, wind: Material) -> void:
 		if deep>3.5 and rng.randf()<0.061:
 			type = 18
 		_place(Vector3(x,y,z),type,false,Vector3(rng.randf(),rng.randf()*TAU,rng.randf()))
+
+
+func open_resort() -> void:
+	for node in shown.values():
+		node.queue_free()
+	for f in in_flight:
+		f.node.queue_free()
+	in_flight.clear()
+	shown.clear()
+	bins.clear()
+	positions.clear()
+	kinds.clear()
+	angles.clear()
+	surface.clear()
+	for i in SPECIAL_COUNT:
+		_place(LOST[i],i,true,Vector3(0,-.52,0))
+	last_viewer = Vector3.INF
 
 
 func _surface(x: float,z: float,type: int,spin: float) -> void:
@@ -216,7 +246,10 @@ func _take(id: int) -> void:
 	var kind := kinds[id]
 	book.finds[id] = true
 	if kind != TUFT:
-		book.bonus += VALUES[kind]
+		if book.finished:
+			book.cash += VALUES[kind]
+		else:
+			book.bonus += VALUES[kind]
 		picked_up.emit(kind,VALUES[kind])
 	if in_flight.size()>=26 and kind>=SPECIAL_COUNT:
 		if shown.has(id):

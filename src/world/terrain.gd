@@ -40,6 +40,18 @@ func flush() -> void:
 		_commit()
 
 
+## Called once, at the end of the optional island-wide sweep. Finish any
+## pending mesh writes before retiring every remaining collision shape.
+func finish() -> int:
+	flush()
+	for chunk in chunks.values():
+		chunk.hide()
+		chunk.collision_layer = 0
+		chunk.queue_free()
+	chunks.clear()
+	return field.clear_remaining()
+
+
 func _exit_tree() -> void:
 	if _batch >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(_batch)

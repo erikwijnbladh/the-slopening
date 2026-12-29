@@ -13,6 +13,8 @@ Open [project.godot](project.godot) in **Godot 4.7.2 Standard**, let it import t
 3. Pick an upgrade. A wider nozzle makes a visibly larger hole. A bigger bin buys you more time between trips.
 4. Head back to the same spot. Look for deeper, more valuable sand, lost souvenirs and six buried landmarks. Try tunnelling under an overhang.
 
+The island guide shows how much sand is left and lets you pin targets. Clear **96%** to unlock the final sweep at the shack. You can still explore and collect missing souvenirs afterwards.
+
 | Action | Keyboard and mouse | Controller |
 | --- | --- | --- |
 | Move and look | WASD and mouse | Left and right sticks |
@@ -40,6 +42,7 @@ godot --headless -s tests/terrain.gd
 godot --headless -s tests/settling.gd
 godot --headless --fixed-fps 60 -s tests/first_trip.gd
 godot --headless --fixed-fps 60 -s tests/pages.gd
+godot --headless --fixed-fps 60 -s tests/finale.gd
 godot --headless -s tests/economy.gd -- 0
 ```
 
