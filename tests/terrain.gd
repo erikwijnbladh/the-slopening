@@ -44,4 +44,5 @@ func _initialize() -> void:
 				Net.polygonize(key, sand.density, sand.heights)
 		print("Radius ",radius,": ",(ins - sand.mass)*Sand.PER_UNIT/20.0," m³ each, ", ct*0.05, " chunks each, ", (Time.get_ticks_usec()-dt)/20000.0," ms average")
 	assert(sand.full-sand.mass == total)
+	print("Terrain checks passed")
 	quit()

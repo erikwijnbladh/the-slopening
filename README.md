@@ -51,23 +51,15 @@ See the [Steam page draft and artwork guide](docs/steam.md) for copy, capsule ge
 
 To make desktop playtest archives, install the matching Godot export templates and run `python3 tools/package.py` from the repository root. Add `--target Windows`, `--target Linux` or `--target macOS` to build one platform. The script writes zip files under `dist/`. The standalone game and its data belong together. The Windows playtest is unsigned. The universal Mac build uses ad-hoc signing and has no Apple notarization.
 
-Run from the root of the checkout with Godot on your PATH.
+### Testing
 
-```sh
-godot --headless --import
-godot --headless -s tests/terrain.gd
-godot --headless -s tests/settling.gd
-godot --headless --fixed-fps 60 -s tests/first_trip.gd
-godot --headless --fixed-fps 60 -s tests/pages.gd
-godot --headless --fixed-fps 60 -s tests/travel.gd
-godot --headless --fixed-fps 60 -s tests/aim.gd
-godot --headless --fixed-fps 60 -s tests/finale.gd
-godot --headless -s tests/economy.gd -- 0
-```
+Run `python3 tools/check.py` from the checkout with Python 3.10+ and Godot on your PATH. The runner imports assets, checks the exit code and looks for engine errors and a completion message for each test. The default suite includes the first trip, terrain, controls, save recovery, ending and sculpture park. Add `--only first_trip park` to select tests.
 
-The first trip test moves the player on the generated terrain, fills a bin, makes a purchase, reloads the field and tests backup recovery. The economy test runs a simulated sweep. Pass `0`, `1` or `2` to compare shopping strategies. Its estimates are for tuning. Actual play time depends on how you explore.
+For the longer campaign checks, run `python3 tools/check.py --full`. This adds three simulations of the upgrade economy and a full beach sweep through the actual camera, physics raycasts, mesh rebuilds, purchases and final settlement. The test scripts camera positions and shopping choices. The timing estimates are for tuning. Actual play time depends on how you explore.
 
-For a longer integration test, run `godot --headless --fixed-fps 60 -s tests/clear_beach.gd`. This sweeps the beach with the player camera, aiming through actual physics raycasts and rebuilding the affected terrain between cuts. It scripts the camera positions and purchase choices, then takes the final sweep to verify the payment and ending.
+To run just one Godot script after import, use `godot --headless --fixed-fps 60 -s tests/first_trip.gd`. For one shopping strategy, use `godot --headless -s tests/economy.gd -- 0` with `0`, `1` or `2`.
+
+### Project layout
 
 - [Sand](src/world/sand.gd) stores a 3D density field and detects cave-ins. [Terrain](src/world/terrain.gd) rebuilds the changed chunks and their collision shapes.
 - [Career](src/play/career.gd) contains the prices, volumes, upgrade curves and earnings.

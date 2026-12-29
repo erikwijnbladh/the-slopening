@@ -110,6 +110,8 @@ func go() -> void:
 		game._final_action("launch")
 		game._final_action("skip")
 		achieved = book.finished and book.sold==field.full and book.stamps.size()==6
+	if achieved:
+		print("Finished the camera sweep and paid the last haul")
 	quit(0 if achieved else 1)
 
 
