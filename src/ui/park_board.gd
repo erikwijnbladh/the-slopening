@@ -201,7 +201,7 @@ func _hud() -> void:
 	var c := size*.5
 	words(NAMES[slot].to_upper(),Vector2(34,46),33,CREAM,0,DISPLAY,6,INK)
 	words(_score(scoops),Vector2(34,92),28,GOLD,0,TEXT,5,INK)
-	words("%.1f%%"%(100*cleared),Vector2(size.x-34,49),47,CREAM,2,DISPLAY,6,INK)
+	words(Career.progress_text(cleared),Vector2(size.x-34,49),47,CREAM,2,DISPLAY,6,INK)
 	words("GOAL   96%",Vector2(size.x-34,98),21,GOLD,2,TEXT,5,INK)
 	if book.records[slot]>0 and not won:
 		words("Best   ·   "+_score(book.records[slot]),Vector2(34,129),22,PAPER,0,TEXT,4,INK)

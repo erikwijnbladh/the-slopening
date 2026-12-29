@@ -31,6 +31,12 @@ func tap(action: String) -> void:
 
 
 func go() -> void:
+	verify(Career.progress_text(.959999)=="95.9%","A scoop short on the beach")
+	verify(Career.progress_text(.959999,2)=="95.99%","A scoop short on the map")
+	verify(Career.progress_text(.96,2)=="96.00%","Exactly at the unlock")
+	verify(Career.progress_text(.999999)=="99.9%","Still some sand remaining")
+	verify(Career.progress_text(1)=="100.0%","All sand gone")
+	verify(Career.progress_text(.003428,2)=="0.34%","Early progress")
 	game = Game.new()
 	game.testing = true
 	root.add_child(game)

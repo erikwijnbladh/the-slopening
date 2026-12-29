@@ -107,6 +107,15 @@ func buy(part: int) -> bool:
 	return true
 
 
+## Keep rounding from announcing the sweep (or an empty beach) early.
+static func progress_text(ratio: float, digits := 1) -> String:
+	var pct := clampf(ratio,0.0,1.0)*100.0
+	if ratio<1.0:
+		var next := FINAL_AT if ratio<FINAL_AT else 1.0
+		pct = minf(pct,next*100.0-pow(10.0,-digits))
+	return "%.*f%%"%[digits,pct]
+
+
 static func grade(depth: float) -> int:
 	return 0 if depth < .75 else (1 if depth < 3.0 else (2 if depth < 7.0 else 3))
 

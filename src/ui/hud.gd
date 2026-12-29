@@ -89,10 +89,10 @@ func _draw() -> void:
 	if not book:
 		return
 	var c := size*.5
-	var pct := minf(1.0,progress)*100
+	var digits := 3 if 0.0<progress and progress<.001 else (2 if progress<.01 else 1)
 	coin(Vector2(51,50),20)
 	words(Career.dollars(book.cash),Vector2(84,47),37,PAPER,0,DISPLAY,7)
-	words(("%.3f%%" if 0.0<pct and pct<0.1 else ("%.2f%%" if pct<1.0 else "%.1f%%")) % pct,Vector2(size.x-34,38),31,PAPER,2,DISPLAY,6)
+	words(Career.progress_text(progress,digits),Vector2(size.x-34,38),31,PAPER,2,DISPLAY,6)
 	words("BEACH CLEAR",Vector2(size.x-34,70),18,PAPER,2,TEXT,5)
 	if not book.finished:
 		_bin()
@@ -188,7 +188,7 @@ func _site(x: float) -> void:
 
 func _bin() -> void:
 	var p := Vector2(36,size.y-49)
-	var amount := roundi(fill*100)
+	var amount := 100 if book.fullness()>=1.0 else mini(99,roundi(fill*100))
 	var value := Career.dollars(book.appraise())
 	words("BIN   %d%%" % amount,p+Vector2(0,-35),25,PAPER,0,TEXT,5)
 	words(value,p+Vector2(228,-36),26,GOLD,2,TEXT,5)

@@ -721,7 +721,7 @@ func _slots() -> void:
 		menu.slot_used[i] = not testing and store.exists()
 		if data:
 			var progress := 1.0-float(data.mass)/maxf(1.0,data.full)
-			menu.slot_titles[i] = "Beach open" if data.career.finished else "%.2f%% cleared   ·   %s   ·   %d min" % [100*progress,Career.dollars(data.career.cash),int(data.career.elapsed/60.0)]
+			menu.slot_titles[i] = "Beach open" if data.career.finished else "%s cleared   ·   %s   ·   %d min" % [Career.progress_text(progress,2),Career.dollars(data.career.cash),int(data.career.elapsed/60.0)]
 		elif menu.slot_used[i]:
 			menu.slot_titles[i] = "Unreadable save"
 		else:

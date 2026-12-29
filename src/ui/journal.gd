@@ -297,7 +297,7 @@ func _draw_map() -> void:
 
 
 func _draw_sites() -> void:
-	words("%.2f%% CLEAR"%(resort.field.cleared()*100),Vector2(689,131),28,INK,0,DISPLAY)
+	words(Career.progress_text(resort.field.cleared(),2)+" CLEAR",Vector2(689,131),28,INK,0,DISPLAY)
 	words("Reopening bonus",Vector2(1137,134),22,TEAL,2)
 	for i in SITE_COUNT:
 		var r := _cell(i)
