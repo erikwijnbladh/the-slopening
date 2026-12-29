@@ -61,6 +61,40 @@ Lead with the tool already working. Show the sale and the first upgrade before j
 
 Review the final contents, rights and current [Steamworks Content Survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) before submitting. Include the notices supplied with the game in each distribution.
 
+### Stage a local SteamPipe preview
+
+Build the playtest archives with `python3 tools/package.py`. Use the IDs issued to this app in Steamworks. The command below uses fictional numbers and stages Windows and Linux.
+
+```sh
+python3 tools/steam.py --app-id 1000 --windows 1001 --linux 1002
+```
+
+Include only platforms you plan to test. Add `--macos 1003` with the actual Mac depot ID for a Mac build. Use `--archives` to choose another folder of zip files or `--output` to stage a second build in a fresh directory.
+
+The script checks each archive, copies the game, guide and licenses under `dist/steam/content`, and writes `dist/steam/scripts/app_build_1000.vdf` using the supplied app ID. Each depot maps its own platform directory to the install root. It runs locally without a login. The VDF has `Preview` enabled and leaves the live branch unset. Running that script through SteamCMD with an authorized build account produces a file manifest for inspection. See [Valve’s SteamPipe guide](https://partner.steamgames.com/doc/sdk/uploading) before preparing an upload.
+
+Set the matching OS filters in Steamworks, include the depots in the testing package and check the launch paths against a clean install.
+
+| Platform | Launch path | Current status |
+| --- | --- | --- |
+| Windows x64 | `ThisBeachSucks.exe` | Unsigned playtest |
+| Linux x64 | `ThisBeachSucks.x86_64` | Keep executable permission |
+| macOS universal | `This Beach Sucks.app` | Ad hoc playtest. [Apple notarization is required for Steam](https://partner.steamgames.com/doc/store/application/platforms). |
+
+### Save files and optional Auto-Cloud
+
+The game uses [Godot’s default data directory](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html). Each of `island.sav`, `island2.sav` and `island3.sav` includes the terrain, inventory, pose and sculpture records for one beach.
+
+For [Steam Auto-Cloud](https://partner.steamgames.com/doc/features/cloud), test a cross-platform rule with pattern `island*.sav` and recursion off. Use the Windows path as the root with macOS and Linux overrides. Keep the capitalization shown here.
+
+| OS | Root | Subdirectory |
+| --- | --- | --- |
+| Windows | `WinAppDataRoaming` | `Godot/app_userdata/This Beach Sucks` |
+| macOS | `MacAppSupport` | `Godot/app_userdata/This Beach Sucks` |
+| Linux | `LinuxXdgDataHome` | `godot/app_userdata/This Beach Sucks` |
+
+This leaves backups, retired saves and machine settings local. The current game shares its save folder between Steam accounts using one OS login. Test account switches, offline conflicts and starting over with a backup present before enabling cloud saves for players.
+
 ### Before release
 
 - Verify the name and publishing rights, complete Steamworks onboarding and create the app. Confirm pricing, release dates and required waiting periods with the publishing account.

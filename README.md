@@ -49,7 +49,7 @@ Fort Bucket is available when the resort reopens. Collect six souvenirs to unloc
 
 ## Development
 
-See the [Steam page draft and artwork guide](docs/steam.md) for copy, capsule generation and release checks.
+See the [Steam page draft and artwork guide](docs/steam.md) for copy, capsule generation, [local SteamPipe staging](docs/steam.md#stage-a-local-steampipe-preview) and release checks.
 
 To make desktop playtest archives, install the matching Godot export templates and run `python3 tools/package.py` from the repository root. Add `--target Windows`, `--target Linux` or `--target macOS` to build one platform. The script writes zip files under `dist/`. The standalone game and its data belong together. The Windows playtest is unsigned. The universal Mac build uses ad-hoc signing and has no Apple notarization.
 
@@ -58,6 +58,8 @@ To make desktop playtest archives, install the matching Godot export templates a
 Run `python3 tools/check.py` from the checkout with Python 3.10+ and Godot on your PATH. The runner imports assets, checks the exit code and looks for engine errors and a completion message for each test. The default suite includes the first trip, terrain, controls, save recovery, ending and sculpture park. Add `--only first_trip park` to select tests.
 
 For the longer campaign checks, run `python3 tools/check.py --full`. This adds three simulations of the upgrade economy and a full beach sweep through the actual camera, physics raycasts, mesh rebuilds, purchases and final settlement. The test scripts camera positions and shopping choices. The timing estimates are for tuning. Actual play time depends on how you explore.
+
+Run `python3 -m unittest discover -s tests` for the offline packaging and SteamPipe staging checks.
 
 To run just one Godot script after import, use `godot --headless --fixed-fps 60 -s tests/first_trip.gd`. For one shopping strategy, use `godot --headless -s tests/economy.gd -- 0` with `0`, `1` or `2`.
 
