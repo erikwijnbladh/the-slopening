@@ -11,7 +11,7 @@ varying vec3 world_normal;
 // nearby walls, while keeping the gauge and the machine in the same depth pass.
 void vertex() {
 	local = VERTEX;
-	world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	POSITION.z = mix(POSITION.z, POSITION.w, 0.991);
 }

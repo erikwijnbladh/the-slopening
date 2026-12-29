@@ -21,6 +21,7 @@ var fluid := 0.0
 var lowered := false
 var _lift := 0.0
 var _angle := 0.0
+var _offset := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -52,6 +53,9 @@ func _ready() -> void:
 
 
 func equip(tier: int, animate := true) -> void:
+	# Leave working room between the reticle and the wider intakes.
+	_offset = Vector3(.053,-.038,0)*smoothstep(2.0,9.0,tier)
+	position = REST + _offset
 	motor.mesh = Art.mesh("motor_%d" % ((tier+1) / 2))
 	nozzle.mesh = Art.mesh("mouth_%d" % tier)
 	if animate:
@@ -77,11 +81,11 @@ func tick(dt: float, player: Player, active: bool, fill: float) -> void:
 	paint.set_shader_parameter("running", power)
 	var bob := player.bob
 	var travel := player.travel
-	_angle = lerpf(_angle, clampf(motion.y * 0.007,-0.09,0.065),1.0-exp(-9.0*dt))
+	_angle = lerpf(_angle, clampf(motion.y * 0.007,-0.078,0.045),1.0-exp(-9.0*dt))
 	var vibration := Vector3(sin(elapsed*93.0),sin(elapsed*121.0),cos(elapsed*103.0))
 	var cycle := Vector3(sin(travel)*0.019,cos(2*travel)*0.013,cos(travel)*0.007) * speed
-	position = REST + bob * (cycle + Vector3(0,0.0034*sin(elapsed*2.1),0) + vibration * power * 0.0012)
-	position += Vector3(-sway.x * 0.09, sway.y * 0.09 - 0.29 * _lift - 0.242 * swap, 0)
+	position = REST + _offset + bob * (cycle + Vector3(0,0.0034*sin(elapsed*2.1),0) + vibration * power * 0.0012)
+	position += Vector3(-sway.x * 0.09 * bob, sway.y * 0.09 * bob - 0.29 * _lift - 0.242 * swap, 0)
 	position += Vector3(-0.026,0.009,-0.014) * power
 	position.z += 0.023 * kick * bob
-	rotation = AIM + Vector3(_angle * bob + kick * 0.033 * bob - swap*0.68, sway.x, -0.24*swap)
+	rotation = AIM + Vector3(_angle * bob + kick * 0.025 * bob - swap*0.68, sway.x * bob * .65, -0.24*swap)

@@ -86,7 +86,7 @@ func _draw() -> void:
 		draw_arc(c,r,-PI*.5,ending-PI*.5,36,GOLD if returning>0.0 else PAPER,2.1,true)
 	if returning > 0:
 		_prompt("", "Returning to the shack…")
-	elif near_counter:
+	elif near_counter and (focus=="shop" or not active):
 		var value := book.appraise()
 		var label := "Sell for %s & upgrade"%Career.dollars(value) if value>0 else "Upgrades"
 		if ready_to_finish:
@@ -103,11 +103,11 @@ func _draw() -> void:
 	elif book.finished:
 		pass
 	elif book.sales == 0 and book.sand_units == 0:
-		_prompt("RT" if is_pad else "LMB","Vacuum sand" if toggle else "Hold to vacuum sand")
+		_prompt("RT" if is_pad else "LMB","Start vacuuming" if toggle else "Hold and sweep the sand")
 	elif focus == "far" and active:
-		_prompt("", "Move closer")
+		_prompt("", "Sweep sideways or step closer" if book.sales==0 else "Move closer")
 	elif focus == "stone" and active:
-		_prompt("", "Solid ground")
+		_prompt("", "Aim at sand")
 	elif book.sales == 0 and tip_time < 62:
 		words("Fill the bin, then sell at the shack",Vector2(c.x,size.y-64),25,PAPER,1,TEXT,5)
 	elif book.levels[4]>0 and book.bursts==0:
@@ -174,4 +174,4 @@ func _prompt(key: String, label: String, tint := PAPER) -> void:
 		var span := maxf(34,measure(key,22)+18)
 		p.x -= (span+11)*.5
 		p.x += keycap(p,key,tint) + 11
-	words(label,p,25,tint,0,TEXT,5)
+	words(label,p,25,tint,0,TEXT,5,Color("122937eb"))

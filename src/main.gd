@@ -93,7 +93,7 @@ func _ready() -> void:
 	add_child(player)
 	player.stepped.connect(_step)
 	player.landed.connect(func(_speed: float): _step(true))
-	player.camera.add_child(vacuum)
+	player.hand.add_child(vacuum)
 	vacuum.equip(book.levels[0],false)
 	if data:
 		player.warp(data.position,data.yaw,data.pitch)
@@ -210,7 +210,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseMotion and (testing or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
 		player.look(e.screen_relative * player.sensitivity * 0.0021)
-		vacuum.sway = (vacuum.sway + e.screen_relative * 0.001).limit_length(0.14)
+		vacuum.sway = (vacuum.sway + e.screen_relative * 0.00071).limit_length(0.06)
 	if e.is_action_pressed("vacuum") and prefs.values[5] and not _hold_off and not toggling:
 		sticky = not sticky
 		toggling = true
@@ -268,7 +268,7 @@ func aim_and_cut(pressed: bool, big: bool) -> int:
 	can_cut = not hit.is_empty() and hit.collider.collision_layer==Terrain.SAND_LAYER and distance<=book.reach()
 	hud.focus = ""
 	if item>=0:
-		hud.focus = "item"
+		hud.focus = "sand" if can_cut else "item"
 		if pressed and pickup_cooldown<=0:
 			finds.take_visible(item)
 			pickup_cooldown = .08

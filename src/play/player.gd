@@ -8,6 +8,7 @@ const LOW := 1.15
 const WIDTH := 0.31
 const SPAWN := Vector3(-2.44, 0.072, 27.79)
 var camera := Camera3D.new()
+var hand := Node3D.new()
 var light := SpotLight3D.new()
 var collider := CollisionShape3D.new()
 var sensitivity := 1.0
@@ -47,6 +48,7 @@ func _ready() -> void:
 	camera.position.y = STAND - 0.15
 	camera.current = true
 	add_child(camera)
+	camera.add_child(hand)
 	light.position.y = -0.07
 	light.spot_range = 13.0
 	light.spot_angle = 33.0
@@ -56,6 +58,14 @@ func _ready() -> void:
 	light.visible = false
 	camera.add_child(light)
 	warp(SPAWN, -42.5, -10.0)
+
+
+## Keep the hand at a comfortable size as the world FOV changes. This
+## transform also moves the end point used by the suction particles.
+func set_view_angle(degrees: float) -> void:
+	camera.fov = degrees
+	var factor := tan(deg_to_rad(degrees*.5))/tan(deg_to_rad(73*.5))
+	hand.scale = Vector3(factor,factor,1.0)
 
 
 func warp(to: Vector3, yaw: float, pitch: float) -> void:

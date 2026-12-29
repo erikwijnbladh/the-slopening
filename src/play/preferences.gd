@@ -72,7 +72,7 @@ func apply(game, graphics := true, window := true) -> void:
 	game.player.sensitivity = (20+values[3]*10)/100.0
 	game.player.invert_y = values[4] != 0
 	game.player.bob = [0.0,0.35,1.0][values[6]]
-	game.player.camera.fov = 55+values[7]*3
+	game.player.set_view_angle(55+values[7]*3)
 	if graphics:
 		var quality := values[8]
 		var viewport: Viewport = game.get_viewport()
