@@ -4,20 +4,33 @@ signal purchase(part: int)
 signal leave
 signal requested_sweep
 signal requested_trip
+signal moved
 
 const Career := preload("res://src/play/career.gd")
 const NAMES := ["Wider nozzle","Bigger bin","Stronger motor","Beach boots","Power surge"]
+const Catalog := preload("res://src/ui/catalog.gd")
+const SHEET := preload("res://assets/catalog.png")
 const WIDTH := 796
+const GAP := 36
+const CARD := Vector2(424,550)
+const BUMP_TIME := 1.0
 const HEIGHT := 742
 
 var book: Career
-var selected := 0
+var selected := 0:
+	set(value):
+		if selected!=value:
+			bump = 0.0
+			if spent<0:
+				message = ""
+			selected = value
 var income := 0
 var message := ""
 var elapsed := 0.0
 var spent := -1
 var bump := 0.0
 var is_pad := false
+var motion := 1.0
 var final_available := false
 var has_ticket := false
 
@@ -44,7 +57,7 @@ func open(value: int, can_finish := false, ticket := false) -> void:
 func feedback(text: String, bought: int) -> void:
 	message = text
 	spent = bought
-	bump = 0.55
+	bump = BUMP_TIME
 	queue_redraw()
 
 
@@ -52,13 +65,13 @@ func _process(dt: float) -> void:
 	if not visible:
 		return
 	elapsed += dt
-	bump = maxf(0,bump-dt)
-	if elapsed < 0.8 or bump>0:
+	if bump>0:
+		bump = maxf(0,bump-dt)
 		queue_redraw()
 
 
 func origin() -> Vector2:
-	return (size * .5 - Vector2(WIDTH,HEIGHT)*.5).round()
+	return (size * .5 - Vector2(WIDTH+GAP+CARD.x,HEIGHT)*.5).round()
 
 
 func _row(i: int) -> Rect2:
@@ -86,6 +99,7 @@ func _trip_index() -> int:
 
 
 func handle(e: InputEvent) -> void:
+	var previous := selected
 	var count := _trip_index() + int(round_trip())
 	if round_trip() and e.is_action_pressed("return"):
 		requested_trip.emit()
@@ -118,6 +132,8 @@ func handle(e: InputEvent) -> void:
 				_activate()
 			elif e.button_index == MOUSE_BUTTON_RIGHT:
 				leave.emit()
+	if previous!=selected:
+		moved.emit()
 	queue_redraw()
 
 
@@ -175,7 +191,67 @@ func _draw() -> void:
 		if book.levels[Career.Part.BOOTS]>0:
 			hint = "Hold %s on the beach for a round trip"%("Y" if is_pad else Controls.shortcut("return"))
 		words(hint,Vector2(33,696),21,Color("586b65"))
+	_poster(start+Vector2(WIDTH+GAP+CARD.x*.5,HEIGHT*.5))
 	draw_set_transform(Vector2.ZERO)
+
+
+func preview() -> Vector2i:
+	# Leave and travel buttons show the machine players will take back.
+	if selected>=NAMES.size():
+		return Vector2i(Career.Part.NOZZLE,book.levels[Career.Part.NOZZLE])
+	var fitted := book.price(selected)<0 or (spent==selected and bump>0)
+	return Vector2i(selected,book.levels[selected]+int(not fitted))
+
+
+func _poster(center: Vector2) -> void:
+	var item := preview()
+	var part := item.x
+	var tier := item.y
+	var just_fitted := spent==part and bump>0
+	var installed := tier==book.levels[part]
+	var punch := 0.0
+	if just_fitted:
+		var t := clampf((BUMP_TIME-bump)*3.2,0,1)
+		punch = sin(t*PI)*.065*motion
+	var turn := deg_to_rad(2.4)
+	var scale_by := 1.0+punch
+	draw_set_transform(center-(CARD*.5).rotated(turn)*scale_by,turn,Vector2.ONE*scale_by)
+	var mid := CARD.x*.5
+	box(Rect2(Vector2(5,11),CARD),SHADOW,16)
+	box(Rect2(Vector2.ZERO,CARD),PAPER,14,5,INK)
+	var heading: String = ("FITTED " if installed else "NEXT ")+Career.PARTS[part].to_upper()
+	if just_fitted:
+		heading = "JUST FITTED"
+	words(heading,Vector2(23,36),26,TEAL if installed else RED,0,DISPLAY)
+	var step := "%d / %d"%[tier,Career.COSTS[part].size()]
+	words(step if tier else "STOCK",Vector2(CARD.x-24,36),25,INK,2)
+	var image_box := Rect2(14,67,CARD.x-28,248)
+	_sunburst(image_box)
+	var tile := Rect2(Catalog.region(part,tier))
+	draw_texture_rect_region(SHEET,Rect2(image_box.position+Vector2(3,8),image_box.size),tile,Color("071f3e63"))
+	draw_texture_rect_region(SHEET,image_box,tile)
+	draw_rect(image_box,INK,false,3,true)
+	words(Catalog.PRODUCTS[part][tier].to_upper(),Vector2(mid,356),44,INK,1,DISPLAY)
+	words(Catalog.COPY[part][tier],Vector2(mid,399),24,Color("315762"),1)
+	box(Rect2(15,430,CARD.x-30,104),INK,9)
+	draw_line(Vector2(mid,447),Vector2(mid,516),Color("476575"),2)
+	var stats := Catalog.stats(book,part,tier)
+	for i in 2:
+		var x := mid+(i-.5)*195
+		words(stats[2*i],Vector2(x,464),34,GOLD,1,DISPLAY)
+		words(stats[2*i+1],Vector2(x,506),20,PAPER,1)
+
+
+func _sunburst(r: Rect2) -> void:
+	draw_rect(r,Color("6dd5c8"))
+	var center := r.get_center()
+	# Space the tips along each edge so no ray crosses the frame.
+	var corners := [r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)]
+	for side in 4:
+		var start: Vector2 = corners[side]
+		var step: Vector2 = (corners[(side+1)%4]-start)/6.0
+		for i in 6:
+			draw_colored_polygon([center,start+step*i,start+step*(i+.48)],Color("93e4cd"))
 
 
 func _item(i: int) -> void:
@@ -186,7 +262,7 @@ func _item(i: int) -> void:
 	var affordable := cost>0 and cost<=book.cash
 	var bg := Color("fffefa") if not active else Color("fff3b3")
 	if i == spent and bump>0.0:
-		bg = bg.lerp(PALE,bump/0.55)
+		bg = bg.lerp(PALE,bump/BUMP_TIME)
 	box(r,bg,10,3 if active else 1,TEAL if active else Color("decfae"))
 	var max_level: int = Career.COSTS[i].size()
 	_icon(i,pos+Vector2(45,45))

@@ -128,6 +128,7 @@ func _ready() -> void:
 	shop.visible = false
 	shop.leave.connect(resume)
 	shop.purchase.connect(purchase)
+	shop.moved.connect(func(): sound.play("switch",.115,1.52))
 	shop.requested_sweep.connect(confirm_finish)
 	shop.requested_trip.connect(back_to_dig)
 	add_child(sweep)
@@ -280,7 +281,7 @@ func _physics_process(dt: float) -> void:
 	var press := (sticky if prefs.values[5] else Input.is_action_pressed("vacuum")) and not _hold_off
 	var surge := Input.is_action_just_pressed("burst") and charge>=1.0 and book.pulse_radius()>0 and not book.finished
 	firing = (press or surge) and book.fullness()<1.0 and returning<=0.0
-	charge = minf(1.0,charge+dt/(10.0-book.levels[Career.Part.PULSE]))
+	charge = minf(1.0,charge+dt/book.recharge())
 	cooldown = maxf(0.0,cooldown-dt)
 	pickup_cooldown = maxf(0.0,pickup_cooldown-dt)
 	var previously_full := book.fullness()>=1.0
@@ -444,7 +445,7 @@ func purchase(part: int) -> void:
 		sound.upgrade()
 		if part == Career.Part.NOZZLE:
 			vacuum.equip(book.levels[0])
-		shop.feedback(Shop.NAMES[part]+" fitted",part)
+		shop.feedback("Fitted   ·   "+Shop.Catalog.PRODUCTS[part][book.levels[part]],part)
 		save_game()
 	else:
 		sound.play("pop",.28,.6)

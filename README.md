@@ -10,7 +10,7 @@ Open [project.godot](project.godot) in **Godot 4.7.2 Standard**, let it import t
 
 1. Pick **Start vacuuming**. Hold the left mouse button and slowly sweep the dune in front of you. Try digging toward the ice cream cone.
 2. Walk up to the striped cash shack or hold **R** to return. Press **E** to sell your haul.
-3. Pick an upgrade. A wider nozzle makes a visibly larger hole. A bigger bin buys you more time between trips.
+3. Hover over a part or use the arrow keys to preview the upgrade. Click or press **Enter** to buy. A wider nozzle makes a visibly larger hole. A bigger bin buys you more time between trips.
 4. Head back to the same spot. Look for deeper, more valuable sand, lost souvenirs and six buried landmarks. Try tunnelling under an overhang.
 
 The island guide shows how much sand is left and lets you pin targets. Clear **96%** to unlock the final sweep at the shack. You can still explore and collect missing souvenirs afterwards.

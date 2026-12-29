@@ -108,6 +108,7 @@ func apply(game, graphics := true, window := true) -> void:
 	game.sound.effects = values[1]/20.0
 	game.sound.ambience = values[2]/20.0
 	apply_player(game.player)
+	game.shop.motion = game.player.bob
 	if graphics:
 		var quality := values[8]
 		var viewport: Viewport = game.get_viewport()

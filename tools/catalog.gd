@@ -4,8 +4,9 @@ extends SceneTree
 
 const Art := preload("res://src/world/art.gd")
 const Career := preload("res://src/play/career.gd")
-const TILE := Vector2i(480,304)
-const SIDES := 6
+const Catalog := preload("res://src/ui/catalog.gd")
+const TILE := Catalog.TILE
+const SIDES := Catalog.SIDES
 const PREFIX := ["mouth","bin","motor_part","boots","surge"]
 const ANGLES := [
 	Vector3(14,122,-16), Vector3(19,-26,9), Vector3(18,-42,-13),
@@ -57,7 +58,7 @@ func go() -> void:
 			var pic := canvas.get_texture().get_image()
 			pic.fix_alpha_edges()
 			pic.resize(TILE.x,TILE.y,Image.INTERPOLATE_LANCZOS)
-			sheet.blit_rect(pic,Rect2i(Vector2i.ZERO,TILE),Vector2i(index%SIDES,index/SIDES)*TILE)
+			sheet.blit_rect(pic,Rect2i(Vector2i.ZERO,TILE),Catalog.region(part,tier).position)
 			holder.free()
 			index += 1
 	var err := sheet.save_png("res://assets/catalog.png")

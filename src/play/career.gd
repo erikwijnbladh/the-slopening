@@ -46,8 +46,8 @@ func radius() -> float:
 	return RADII[levels[Part.NOZZLE]]
 
 
-func reach() -> float:
-	return 4.12 + levels[Part.NOZZLE] * 0.44 + levels[Part.MOTOR] * 0.49
+func reach(nozzle: int = levels[Part.NOZZLE], motor: int = levels[Part.MOTOR]) -> float:
+	return 4.12 + nozzle * 0.44 + motor * 0.49
 
 
 func interval() -> float:
@@ -68,6 +68,10 @@ func fullness() -> float:
 
 func pulse_radius() -> float:
 	return radius() * SURGE[levels[Part.PULSE]]
+
+
+func recharge(tier: int = levels[Part.PULSE]) -> float:
+	return 10.0 - tier
 
 
 func price(part: int) -> int:

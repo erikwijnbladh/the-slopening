@@ -6,6 +6,7 @@ signal landed(speed: float)
 const STAND := 1.80
 const LOW := 1.15
 const WIDTH := 0.31
+const THRUST_BURN := .52
 const SPAWN := Vector3(-2.44, 0.072, 27.79)
 var camera := Camera3D.new()
 var hand := Node3D.new()
@@ -28,6 +29,10 @@ var _height := STAND
 var _pitch := 0.0
 var _step := 0
 var _step_amp := 0.0
+
+
+static func walking_speed(tier: int) -> float:
+	return 4.65 + tier * .62
 
 
 func _ready() -> void:
@@ -120,7 +125,7 @@ func move_player(dt: float) -> void:
 		_stance(wants_low)
 	_height = move_toward(_height, LOW if crouched else STAND, dt * 5.3)
 	var input := Input.get_vector("left", "right", "forward", "back")
-	move_speed = 4.65 + boots * 0.62
+	move_speed = walking_speed(boots)
 	jump_speed = 6.6 if boots == 0 else 8.0
 	var speed := move_speed * (0.52 if crouched else (1.55 if Input.is_action_pressed("sprint") else 1.0))
 	var desired := transform.basis * Vector3(input.x, 0, input.y) * speed
@@ -142,7 +147,7 @@ func move_player(dt: float) -> void:
 	elif boots >= 3 and Input.is_action_pressed("jump") and thrust > 0.0:
 		flying = true
 		if boots == 3:
-			thrust = maxf(0.0,thrust-dt*0.52)
+			thrust = maxf(0.0,thrust-dt*THRUST_BURN)
 		velocity.y = move_toward(velocity.y,6.45,dt*34.0)
 	else:
 		velocity.y = maxf(velocity.y - 20.0 * dt, -31.0)

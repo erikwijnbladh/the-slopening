@@ -18,6 +18,7 @@ CASES = {
     "settling": "whole shelf collected exactly once",
     "aim": "Minimum reticle clearance",
     "first_trip": "First trip: 0 failures.",
+    "shop": "Shop previews: 0 failures.",
     "travel": "Beach boots: 0 failures.",
     "pages": "Menus and persistence: 0 failures.",
     "keys": "Keyboard controls: 0 failures.",
