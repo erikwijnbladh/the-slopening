@@ -221,7 +221,9 @@ func _draw() -> void:
 	draw_rect(Rect2(5,64,WIDTH-10,30),TEAL)
 	stripe(Rect2(5,90,WIDTH-10,10))
 	words("DRIFT ISLAND",Vector2(39,48),45,CREAM,0,DISPLAY)
-	words("LB / RB" if is_pad else "Q / E",Vector2(632,50),23,CREAM,2)
+	var tabs := [Controls.key_name(KEY_Q),Controls.key_name(KEY_E)]
+	tabs.erase(Controls.shortcut("journal"))
+	words("LB / RB" if is_pad else " / ".join(tabs),Vector2(632,50),23,CREAM,2)
 	for i in 2:
 		var count := book.stamps.size() if i==0 else finds.count_special()
 		var label := ("Sites   %d / 6" if i==0 else "Souvenirs   %d / 12")%count
@@ -245,8 +247,8 @@ func _draw() -> void:
 	words(action,track.get_center()+Vector2(w*.59,0),24,INK,1)
 	var back := _close()
 	box(back,GOLD if hover==3 else INK,9,2)
-	keycap(back.position+Vector2(12,28),"B" if is_pad else "Tab",CREAM,19)
-	words("Close",back.get_center()+Vector2(24,0),24,INK if hover==3 else PAPER,1)
+	var key := keycap(back.position+Vector2(10,28),"B" if is_pad else Controls.shortcut("journal"),CREAM,17)
+	words("Close",back.get_center()+Vector2(key*.55,0),24,INK if hover==3 else PAPER,1)
 	draw_set_transform(Vector2.ZERO)
 
 

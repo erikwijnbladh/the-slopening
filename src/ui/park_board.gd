@@ -227,7 +227,7 @@ func _hud() -> void:
 	for i in 3:
 		box(Rect2(Vector2(34+56*i,y-9),Vector2(52,21)),GOLD if i<surges else SHADOW,6,2)
 	if scoops==0:
-		var trigger := "RT" if is_pad else "LMB"
+		var trigger := "RT" if is_pad else Controls.shortcut("vacuum")
 		words(trigger+("   Toggle suction" if toggle else "   Vacuum"),Vector2(c.x-284,y),25,PAPER,1,TEXT,5,INK)
-		words(("LT" if is_pad else "RMB")+"   Surge",Vector2(c.x,y),25,PAPER,1,TEXT,5,INK)
-		words("Hold %s to fly"%("A" if is_pad else "Space"),Vector2(c.x+274,y),25,PAPER,1,TEXT,5,INK)
+		words(("LT" if is_pad else Controls.shortcut("burst"))+"   Surge",Vector2(c.x,y),25,PAPER,1,TEXT,5,INK)
+		words("Hold %s to fly"%("A" if is_pad else Controls.shortcut("jump")),Vector2(c.x+274,y),25,PAPER,1,TEXT,5,INK)

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Controls := preload("res://src/play/controls.gd")
 const Storage := preload("res://src/play/storage.gd")
 const NAMES := ["Music", "Sound effects", "Waves", "Look speed", "Invert vertical look",
 		"Vacuum trigger", "Camera motion", "Field of view", "Shadows & smoothing", "Display"]
@@ -7,6 +8,7 @@ const MAXIMA := [20,20,20,24,1,1,2,12,2,1]
 const DEFAULTS := [9,17,18,8,0,0,2,6,1,0]
 
 var values: Array[int] = []
+var keys := Controls.KEYS.duplicate()
 var slot := 0
 var path := Storage.directory.path_join("options.cfg")
 
@@ -26,6 +28,27 @@ func read() -> void:
 		var v = cfg.get_value("settings",NAMES[i],DEFAULTS[i])
 		if v is int:
 			values[i] = clampi(v,0,MAXIMA[i])
+	var saved := {}
+	for action in Controls.KEYS:
+		saved[action] = cfg.get_value("keys",action,Controls.KEYS[action])
+	keys = saved if Controls.valid(saved) else Controls.KEYS.duplicate()
+
+
+## A conflict swaps the two keys when both actions can still be used.
+## Do not strand an essential action when assigning an optional trigger.
+func bind(action: String, code: int) -> String:
+	if not Controls.allowed(action,code):
+		return "That key is reserved. Try a different one."
+	if keys[action]==code:
+		return ""
+	if code:
+		var other = keys.find_key(code)
+		if other:
+			if not Controls.allowed(other,keys[action]):
+				return "Already used for %s. Choose another key."%Controls.LABELS[other].to_lower()
+			keys[other] = keys[action]
+	keys[action] = code
+	return ""
 
 
 func write() -> bool:
@@ -36,6 +59,8 @@ func write() -> bool:
 	cfg.set_value("game","slot",slot)
 	for i in values.size():
 		cfg.set_value("settings",NAMES[i],values[i])
+	for action in keys:
+		cfg.set_value("keys",action,keys[action])
 	var name := path.get_file()
 	if cfg.save(path+".tmp")!=OK:
 		return false

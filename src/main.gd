@@ -73,10 +73,10 @@ var _hold_off := false
 
 
 func _ready() -> void:
-	Controls.setup()
 	if not testing:
 		prefs.read()
 		storage.path = Storage.file_for(prefs.slot)
+	Controls.setup(prefs.keys)
 	add_child(island)
 	island.build()
 	add_child(terrain)
@@ -213,7 +213,7 @@ func _input(e: InputEvent) -> void:
 	menu.is_pad = hud.is_pad
 	journal.is_pad = hud.is_pad
 	receipt.is_pad = hud.is_pad
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F11:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F11 and menu.listening.is_empty():
 		_adjust_setting(9,1)
 		return
 	if mode == Mode.PARK:
@@ -545,7 +545,7 @@ func _final_action(action: String) -> void:
 			go_home()
 			player.warp(Vector3(1.52,0.2,24.1),9.0,6.0)
 			resume()
-			hud.alert("Unlimited flight    ·    Hold "+("A" if hud.is_pad else "Space")+" to fly",4.4)
+			hud.alert("Unlimited flight    ·    Hold "+("A" if hud.is_pad else Controls.shortcut("jump"))+" to fly",4.4)
 		"title":
 			if save_game() or testing:
 				sweep.stop()
@@ -752,6 +752,11 @@ func _menu_action(key: String) -> void:
 		"slots":
 			_slots()
 			menu.open("slots")
+		"apply_keys":
+			Controls.apply_keys(prefs.keys)
+			menu.settings_failed = not testing and not prefs.write()
+			sound.play("clack",.31,1.21)
+			menu.queue_redraw()
 		"restore":
 			prefs.values.assign(Preferences.DEFAULTS)
 			prefs.apply(self,true,not testing)

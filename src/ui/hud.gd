@@ -127,11 +127,11 @@ func _draw() -> void:
 	if returning > 0:
 		_prompt("", "Returning to the shack…")
 	elif focus=="held":
-		_prompt("RT" if is_pad else "LMB","Tap to launch" if toggle else "Release to launch",GOLD,168)
+		_prompt("RT" if is_pad else Controls.shortcut("vacuum"),"Tap to launch" if toggle else "Release to launch",GOLD,168)
 		if book.stamps.has(2) and not book.pool_shot:
 			words("Try landing it in the pool",Vector2(c.x,size.y-64),25,PAPER,1,TEXT,5)
 	elif focus=="ball" and not full:
-		_prompt("RT" if is_pad else "LMB","Catch beach ball",GOLD,110)
+		_prompt("RT" if is_pad else Controls.shortcut("vacuum"),"Catch beach ball",GOLD,110)
 	elif near_counter and (focus=="shop" or not active):
 		var value := book.appraise()
 		var label := "Sell for %s & upgrade"%Career.dollars(value) if value>0 else "Upgrades"
@@ -139,17 +139,17 @@ func _draw() -> void:
 			label = "Sell & finish the beach"
 		elif book.finished:
 			label = "View resort report"
-		_prompt("X" if is_pad else "E",label)
+		_prompt("X" if is_pad else Controls.shortcut("use"),label)
 	elif full:
-		_prompt("Y" if is_pad else "R", "Bin full   ·   Hold to return", GOLD)
+		_prompt("Y" if is_pad else Controls.shortcut("return"), "Bin full   ·   Hold to return", GOLD)
 	elif ready_to_finish and not active:
-		_prompt("Y" if is_pad else "R", "Final sweep   ·   Hold to return", GOLD)
+		_prompt("Y" if is_pad else Controls.shortcut("return"), "Final sweep   ·   Hold to return", GOLD)
 	elif focus=="item" and not active:
-		_prompt("RT" if is_pad else "LMB","Vacuum find", GOLD)
+		_prompt("RT" if is_pad else Controls.shortcut("vacuum"),"Vacuum find", GOLD)
 	elif book.finished:
 		pass
 	elif book.sales == 0 and book.sand_units == 0:
-		_prompt("RT" if is_pad else "LMB","Start vacuuming" if toggle else "Hold and sweep the sand")
+		_prompt("RT" if is_pad else Controls.shortcut("vacuum"),"Start vacuuming" if toggle else "Hold and sweep the sand")
 	elif focus == "far" and blocked_time>.45:
 		_prompt("", "Sweep sideways or step closer" if book.sales==0 else "Move closer")
 	elif focus == "stone" and blocked_time>.45:
@@ -157,10 +157,10 @@ func _draw() -> void:
 	elif book.sales == 0 and tip_time < 62:
 		var first := "Fill the bin, then sell at the shack"
 		if book.appraise()>=book.price(Career.Part.NOZZLE):
-			first = "Wider nozzle affordable   ·   Hold %s for the shack"%("Y" if is_pad else "R")
+			first = "Wider nozzle affordable   ·   Hold %s for the shack"%("Y" if is_pad else Controls.shortcut("return"))
 		words(first,Vector2(c.x,size.y-64),25,PAPER,1,TEXT,5)
 	elif book.levels[4]>0 and book.bursts==0:
-		words(("LT" if is_pad else "RMB")+"   Power surge",Vector2(c.x,size.y-64),24,PAPER,1,TEXT,5)
+		words(("LT" if is_pad else Controls.shortcut("burst"))+"   Power surge",Vector2(c.x,size.y-64),24,PAPER,1,TEXT,5)
 
 
 func _stamp(x: float) -> void:
@@ -172,7 +172,7 @@ func _stamp(x: float) -> void:
 	draw_texture_rect_region(STAMPS,Rect2(p+Vector2(7,7),Vector2(76,76)),source)
 	words(Finds.NAMES[stamp],p+Vector2(94,28),26,INK)
 	words("+"+Career.dollars(Finds.VALUES[stamp]),p+Vector2(369,28),23,TEAL,2)
-	words("Souvenir %d / 12    ·    %s  Guide"%[souvenir_count,"View" if is_pad else "Tab"],p+Vector2(94,61),21,TEAL)
+	words("Souvenir %d / 12    ·    %s  Guide"%[souvenir_count,"View" if is_pad else Controls.shortcut("journal")],p+Vector2(94,61),21,TEAL)
 
 
 func _site(x: float) -> void:

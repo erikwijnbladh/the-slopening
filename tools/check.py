@@ -20,6 +20,7 @@ CASES = {
     "first_trip": "First trip: 0 failures.",
     "travel": "Beach boots: 0 failures.",
     "pages": "Menus and persistence: 0 failures.",
+    "keys": "Keyboard controls: 0 failures.",
     "relaunch": "Save slots and relaunch: 0 failures.",
     "ball": "Beach ball: 0 failures.",
     "finale": "Final sweep: 0 failures.",

@@ -168,12 +168,12 @@ func _draw() -> void:
 		var jump := _trip()
 		var active := selected==_trip_index()
 		box(jump,GOLD if active else TEAL,8,2)
-		keycap(jump.position+Vector2(10,23),"Y" if is_pad else "R",CREAM,18)
-		words("Back to your dig",jump.get_center()+Vector2(15,0),24,INK if active else CREAM,1)
+		var key := keycap(jump.position+Vector2(8,23),"Y" if is_pad else Controls.shortcut("return"),CREAM,17)
+		words("Back to your dig",jump.get_center()+Vector2(key*.55,0),22 if key>55 else 24,INK if active else CREAM,1)
 	elif not final_available:
 		var hint := "Choose a part to buy it"
 		if book.levels[Career.Part.BOOTS]>0:
-			hint = "Hold %s on the beach for a round trip"%("Y" if is_pad else "R")
+			hint = "Hold %s on the beach for a round trip"%("Y" if is_pad else Controls.shortcut("return"))
 		words(hint,Vector2(33,696),21,Color("586b65"))
 	draw_set_transform(Vector2.ZERO)
 

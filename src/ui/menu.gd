@@ -11,20 +11,21 @@ const LABELS := {
 	"options":"Options", "controls":"How to play", "credits":"Credits",
 	"quit":"Quit", "resume":"Resume", "map":"Island guide", "return":"Return to shack",
 	"title":"Save and exit to title", "back":"Back", "stay":"Keep this save",
-	"reset":"Start over", "restore":"Restore defaults"
+	"reset":"Start over", "restore":"Reset options",
+	"keys":"Rebind keys", "reset_keys":"Reset keys"
 }
 const HOW := [
-	["Look & move","Mouse + WASD","Both sticks"],
-	["Vacuum sand","Left click","RT"],
-	["Power surge","Right click","LT"],
-	["Jump / boost","Space","A"],
-	["Sprint","Shift","L stick"],
-	["Crouch","Ctrl","B"],
-	["Sell & upgrade","E","X"],
-	["Return to shack","Hold R","Hold Y"],
-	["Torch","F","D-pad up"],
-	["Island guide","Tab","View"],
-	["Pause","Esc","Menu"]
+	["Look & move","Both sticks"],
+	["Vacuum sand","RT"],
+	["Power surge","LT"],
+	["Jump / boost","A"],
+	["Sprint","L stick"],
+	["Crouch","B"],
+	["Sell & upgrade","X"],
+	["Return to shack","Hold Y"],
+	["Torch","D-pad up"],
+	["Island guide","View"],
+	["Pause","Menu"]
 ]
 var prefs: Preferences
 var book: Career
@@ -38,6 +39,9 @@ var slot_used: Array[bool] = [false,false,false]
 var resetting := 0
 var notice := ""
 var settings_failed := false
+var key_parent := "options"
+var listening := ""
+var key_error := ""
 var _repeat := 0.0
 var _shade: GradientTexture2D
 
@@ -55,6 +59,8 @@ func _ready() -> void:
 func open(next: String) -> void:
 	if next in ["title","pause"]:
 		home = next
+	listening = ""
+	key_error = ""
 	page = next
 	selection = 0
 	_repeat = 0.0
@@ -69,8 +75,13 @@ func open(next: String) -> void:
 		"options":
 			for i in Preferences.NAMES.size():
 				rows.append(str(i))
-			rows.append("restore")
-			rows.append("back")
+			rows.append_array(["keys","restore","back"])
+		"controls":
+			rows.assign(["keys","back"])
+		"keys":
+			for action in Controls.KEYS:
+				rows.append("bind."+action)
+			rows.append_array(["reset_keys","back"])
 		"slots":
 			for i in 3:
 				rows.append("load"+str(i))
@@ -115,9 +126,17 @@ func _rect(key: String) -> Rect2:
 		return Rect2(_root_point()+Vector2(127,153+index*87),Vector2(534,72))
 	var offset := _root_point()
 	if key=="back":
+		if page in ["keys","controls"]:
+			return Rect2(offset+Vector2(410,695),Vector2(244,56))
 		return Rect2(offset+Vector2(290,695),Vector2(208,56))
+	if key=="keys" and page=="options":
+		return Rect2(offset+Vector2(108,620),Vector2(274,50))
 	if key=="restore":
-		return Rect2(offset+Vector2(228,620),Vector2(332,50))
+		return Rect2(offset+Vector2(406,620),Vector2(274,50))
+	if key in ["keys","reset_keys"]:
+		return Rect2(offset+Vector2(134,695),Vector2(244,56))
+	if page=="keys":
+		return Rect2(offset+Vector2(45,150+index*39),Vector2(698,37))
 	match page:
 		"options":
 			return Rect2(offset+Vector2(45,99+index*51),Vector2(698,47))
@@ -140,6 +159,9 @@ func _select(idx: int) -> void:
 
 
 func handle(event: InputEvent) -> void:
+	if not listening.is_empty():
+		_capture_key(event)
+		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		_back()
 		return
@@ -172,6 +194,23 @@ func handle(event: InputEvent) -> void:
 					_use(1)
 
 
+func _capture_key(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT):
+		listening = ""
+		key_error = ""
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var code: int = event.physical_keycode if event.physical_keycode else event.keycode
+		if code==KEY_BACKSPACE and listening in ["vacuum","burst"]:
+			code = 0
+		key_error = prefs.bind(listening,code)
+		if key_error.is_empty():
+			listening = ""
+			chosen.emit("apply_keys")
+	else:
+		return
+	queue_redraw()
+
+
 func _use(step: int) -> void:
 	if selection<0 or selection>=rows.size():
 		return
@@ -181,6 +220,17 @@ func _use(step: int) -> void:
 		queue_redraw()
 	elif key=="back" or key=="stay":
 		_back()
+	elif key=="keys":
+		key_parent = page
+		chosen.emit("flip")
+		open("keys")
+	elif key=="reset_keys":
+		prefs.keys = Controls.KEYS.duplicate()
+		chosen.emit("apply_keys")
+	elif key.begins_with("bind."):
+		listening = key.trim_prefix("bind.")
+		key_error = ""
+		queue_redraw()
 	elif key.begins_with("clear"):
 		resetting = int(key.right(1))
 		open("erase")
@@ -198,6 +248,10 @@ func _back() -> void:
 		chosen.emit("resume")
 	elif page=="erase":
 		open("slots")
+	elif page=="keys":
+		chosen.emit("flip")
+		open(key_parent)
+		_select(rows.find("keys"))
 	elif page!="title":
 		chosen.emit("flip")
 		open(home)
@@ -214,15 +268,18 @@ func _draw() -> void:
 	if page=="pause":
 		_card(root+Vector2(80,34),Vector2(628,706),"ON A BREAK")
 	else:
-		var titles := {"slots":"SAVE FILES","options":"OPTIONS","controls":"HOW TO PLAY","credits":"CREDITS","erase":"START OVER?"}
+		var titles := {"slots":"SAVE FILES","options":"OPTIONS","controls":"HOW TO PLAY","keys":"KEYBOARD","credits":"CREDITS","erase":"START OVER?"}
 		if settings_failed:
 			titles.options = "OPTIONS   ·   CHANGES UNSAVED"
+			titles.keys = "KEYBOARD   ·   CHANGES UNSAVED"
 		_card(root,Vector2(788,778),titles.get(page,""))
 	match page:
 		"pause":
 			words("Automatic saving is on" if notice.is_empty() else notice,root+Vector2(394,699),22,TEAL,1)
 		"controls":
 			_how(root)
+		"keys":
+			_keymap(root)
 		"options":
 			_options()
 		"credits":
@@ -289,16 +346,49 @@ func _options() -> void:
 			triangle(pt,Vector2(s,0),8,CREAM)
 
 
+func _keymap(p: Vector2) -> void:
+	var hint := "Select an action, then press a key. Assigned keys swap."
+	if listening:
+		hint = "Press a key   ·   Esc to cancel"
+		if listening in ["vacuum","burst"]:
+			hint += "   ·   Backspace to clear"
+	if not key_error.is_empty():
+		hint = key_error
+	words(hint,p+Vector2(394,119),22,TEAL if key_error.is_empty() else RED,1)
+	for i in Controls.KEYS.size():
+		var action := rows[i].trim_prefix("bind.")
+		var rect := _rect(rows[i])
+		var on := i==selection
+		if on or i%2==0:
+			box(rect,GOLD if on else PAPER,6)
+		words(Controls.LABELS[action],rect.position+Vector2(15,18),22,INK)
+		var label := "Press a key…" if action==listening else Controls.key_name(prefs.keys[action])
+		words(label,rect.position+Vector2(677,18),22,INK if on else TEAL,2)
+
+
 func _how(p: Vector2) -> void:
 	words("Vacuum up the dune. Sell your haul at the striped shack.",p+Vector2(394,126),26,TEAL,1)
 	words("Buy bigger tools and uncover the island buried underneath.",p+Vector2(394,163),24,INK,1)
 	for j in 3:
 		words(["Action","Keyboard & mouse","Controller"][j],p+Vector2(60+237*j,223),23,RED)
+	var movement := PackedStringArray()
+	for action in ["forward","left","back","right"]:
+		movement.append(Controls.shortcut(action))
+	var compact := "".join(movement).length()==4
+	var walk := "Mouse + "+("".join(movement) if compact else " / ".join(movement))
+	var labels := [walk,"Left click","Right click",Controls.shortcut("jump"),Controls.shortcut("sprint"),
+		Controls.shortcut("crouch"),Controls.shortcut("use"),"Hold "+Controls.shortcut("return"),
+		Controls.shortcut("light"),Controls.shortcut("journal"),"Esc"]
+	for action in ["vacuum","burst"]:
+		if prefs.keys[action]:
+			labels[1 if action=="vacuum" else 2] += " / "+Controls.shortcut(action)
 	for i in HOW.size():
 		if i%2==0:
 			box(Rect2(p+Vector2(45,243+i*38),Vector2(698,37)),PAPER,4)
 		for j in 3:
-			words(HOW[i][j],p+Vector2(60+237*j,260+i*38),22,INK)
+			var label: String = labels[i] if j==1 else HOW[i][j / 2]
+			var px := mini(22,floori(220*22.0/maxf(1,measure(label,22))))
+			words(label,p+Vector2(60+237*j,260+i*38),px,INK)
 
 
 func _slots(p: Vector2) -> void:

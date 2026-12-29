@@ -2,6 +2,7 @@ extends Control
 ## Canvas units are relative to a 1600 × 900 viewport. Expand keeps the
 ## controls inside the shorter edge on ultrawide and taller displays.
 
+const Controls := preload("res://src/play/controls.gd")
 const DISPLAY := preload("res://assets/fonts/Anton-Regular.ttf")
 const TEXT := preload("res://assets/fonts/BarlowSemiCondensed-Bold.ttf")
 const INK := Color("123340")
