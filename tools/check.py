@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # A marker is required even if Godot hits the frame limit with a zero exit.
 CASES = {
     "grid": "Globe topology verified",
+    "orbit": "Vacuumed the whole solar route",
     "terrain": "Terrain checks passed",
     "chunks": "Camera sees through a retired chunk immediately",
     "settling": "whole shelf collected exactly once",
@@ -73,7 +74,8 @@ def main():
             continue
         if not args.only and long and not args.full:
             continue
-        variants = {"economy": ["0", "1", "2"], "finale": ["", "skip", "still"]}
+        variants = {"economy": ["0", "1", "2"], "finale": ["", "skip", "still"],
+                    "orbit": ["", "cheapest"]}
         for option in variants.get(name, [""]):
             flags = ["--fixed-fps", "60", "--quit-after", "35000" if long else "6000",
                      "-s", f"tests/{name}.gd"]
