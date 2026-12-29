@@ -227,9 +227,10 @@ func _hud() -> void:
 			box(Rect2(q+Vector2(154,-5),Vector2(145*job.charge,15)),MINT,6)
 	var mid := Vector2(size.x*.5,0)
 	if job.final_pull():
-		_prompt(Vector2(mid.x,size.y-83),_binding("vacuum","RT"),"Swallow the core",GOLD)
+		_prompt(Vector2(mid.x,size.y-52),_binding("vacuum","RT"),"Swallow the core",GOLD)
 	elif job.fullness()>=1.0:
-		_prompt(Vector2(mid.x,size.y-83),_binding("use","X"),"Bin full! Sell & upgrade",GOLD)
+		var top := "Bin full!" if job.cargo==job.capacity() else "Overfilled!"
+		_prompt(Vector2(mid.x,size.y-52),_binding("use","X"),top+" Sell & upgrade",GOLD)
 	else:
 		var line := "Spin with left stick   ·   Aim with right" if pad else "Spin with %s %s %s %s   ·   Aim with mouse"%[
 				Controls.shortcut("forward"),Controls.shortcut("left"),Controls.shortcut("back"),Controls.shortcut("right")]
@@ -247,8 +248,8 @@ func _hud() -> void:
 		elif elapsed>18.0:
 			line = ""
 		if line:
-			words(line,Vector2(mid.x,size.y-97),23,CREAM,1,TEXT,5,DARK)
-		_prompt(Vector2(mid.x,size.y-47),_binding("use","X"),"Sell & upgrade",PAPER)
+			words(line,Vector2(mid.x,size.y-89),23,CREAM,1,TEXT,5,DARK)
+		_prompt(Vector2(mid.x,size.y-41),_binding("use","X"),"Sell & upgrade",PAPER)
 	if saved and income_time>0.0:
 		_tag(Vector2(mid.x,60),trail,MINT)
 	elif saved and target:

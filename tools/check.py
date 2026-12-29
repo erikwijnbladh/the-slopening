@@ -16,6 +16,7 @@ CASES = {
     "grid": "Globe topology verified",
     "flight": "Orbital flight: 0 failures.",
     "orbit": "Vacuumed the whole solar route",
+    "targets": "Deep hold and direct landmark hits: 0 failures.",
     "terrain": "Terrain checks passed",
     "chunks": "Camera sees through a retired chunk immediately",
     "settling": "whole shelf collected exactly once",

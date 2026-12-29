@@ -42,6 +42,7 @@ var grid: Grid
 var rgba := ShaderMaterial.new()
 var toys: Dictionary[int,MeshInstance3D] = {}
 var places: Dictionary[int,String] = {}
+var _bounds: Dictionary[int,Vector4] = {}
 var _models: Dictionary[String,Mesh] = {}
 var _random := RandomNumberGenerator.new()
 var _moving: Dictionary[int,float] = {}
@@ -60,6 +61,7 @@ func populate(contract: Contract) -> void:
 		toy.free()
 	toys.clear()
 	places.clear()
+	_bounds.clear()
 	_offsets.clear()
 	_moving.clear()
 	grid = Grid.shared()
@@ -122,8 +124,40 @@ func _spawn(key: String, id: int, width: float, title := "", lift := 0.0) -> voi
 	if lift:
 		_offsets[id] = model.transform
 	toys[id] = model
+	_bounds[id] = _bound(model)
 	if title:
 		places[id] = title
+
+
+func _bound(model: MeshInstance3D) -> Vector4:
+	var area := model.mesh.get_aabb()
+	var center := model.transform*area.get_center()
+	return Vector4(center.x,center.y,center.z,(model.basis*area.size).length_squared()*.25)
+
+
+func pick(origin: Vector3, dir: Vector3, limit: float) -> int:
+	# Rays are in planet coordinates. Query the actual floating object before
+	# following the ray down to its tile. A far-side satellite behind a
+	# mountain must not take precedence over a direct hit on the ground.
+	var chosen := -1
+	for id in _bounds:
+		if job.depth[id]:
+			continue
+		var area := _bounds[id]
+		var delta := Vector3(area.x,area.y,area.z)-origin
+		var along := dir.dot(delta)
+		if along<0 or (delta-dir*along).length_squared()>area.w:
+			continue
+		var model := toys[id]
+		var inv := model.transform.affine_inverse()
+		var hit = model.mesh.get_aabb().intersects_ray(inv*origin,inv.basis*dir)
+		if hit==null:
+			continue
+		var distance := origin.distance_to(model.transform*hit)
+		if distance<=limit:
+			limit = distance
+			chosen = id
+	return chosen
 
 
 func tick(t: float, movement: float) -> void:
@@ -137,6 +171,7 @@ func tick(t: float, movement: float) -> void:
 		var phase := t*1.35+_moving[id]
 		var turn := Basis(grid.axes[id],.151*sin(phase)*movement)
 		obj.transform = Transform3D(turn*m.basis,m.origin+grid.axes[id]*.011*cos(phase)*movement)
+		_bounds[id] = _bound(obj)
 
 
 func lift_toy(id: int) -> MeshInstance3D:
@@ -144,6 +179,7 @@ func lift_toy(id: int) -> MeshInstance3D:
 		return null
 	var piece := toys[id]
 	toys.erase(id)
+	_bounds.erase(id)
 	_moving.erase(id)
 	_offsets.erase(id)
 	return piece

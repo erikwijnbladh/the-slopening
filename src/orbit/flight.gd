@@ -49,7 +49,7 @@ var _spin := Vector2.ZERO
 var _motion := 1.0
 var _action := 0.0
 var _after_shock := false
-var _delay := 0.0
+var _swallowed := false
 
 
 func build(career: Career, settings: Preferences, player: Player, audio: Sound, pad: bool, test: bool) -> void:
@@ -124,7 +124,7 @@ func _center() -> void:
 
 
 func _frame_camera() -> void:
-	var away := 3.17 if job.body==Contract.Body.SATURN else 2.98
+	var away := 3.22 if job.body==Contract.Body.SATURN else 3.08
 	var fill := maxf(1.0,1.52*_capture_size.y/maxf(1.,_capture_size.x))
 	camera.position = Vector3(0,0,lerpf(away*fill,1.73,_zoom))
 	# Keep the gauge inside narrower windows. Reproject the end of the
@@ -142,7 +142,6 @@ func _launch() -> void:
 	_from = Quaternion(job.orientation*axis,Vector3.BACK)*job.orientation
 	_to = job.orientation
 	_zoom = job.zoom
-	_delay = 0.
 	if _motion>0.0:
 		sound.play("ignition",.53,1.36)
 		_depart()
@@ -422,7 +421,13 @@ func shoot(pressed: bool, big: bool) -> int:
 	var ray := camera.project_ray_normal(point)
 	var inverse := job.orientation.inverse()
 	var origin := camera.global_position-globe.global_position
-	board.aimed = drill.aim(inverse*origin,(inverse*ray).normalized())
+	var eye := inverse*origin
+	var dir := (inverse*ray).normalized()
+	board.aimed = drill.aim(eye,dir)
+	var picked := globe.towns.pick(eye,dir,drill.pick_limit(eye,dir))
+	if picked>=0:
+		drill.tag(picked)
+		board.aimed = true
 	board.active = pressed
 	board.on_belt = drill.ring>=0
 	var actual := job.orientation*drill.point
@@ -492,7 +497,7 @@ func _start_finish() -> void:
 	globe.towns.hide()
 	_after_shock = false
 	_action = 0.
-	_delay = .0
+	_swallowed = false
 	board.open(Page.SWALLOW)
 	if _motion==0:
 		_complete()
@@ -510,8 +515,8 @@ func _finish_frame(dt: float) -> void:
 	if t>1.36 and not _after_shock:
 		_after_shock = true
 		sound.play(["ball","plug","duck"][job.body],.78,.93)
-	if t>=2.62 and _delay==0.:
-		_delay = 1.
+	if t>=2.62 and not _swallowed:
+		_swallowed = true
 		sound.play("plug",.55,.91)
 		sound.play("shutdown",.56,1.37,.17)
 	var intake := smoothstep(2.64,3.257,t)

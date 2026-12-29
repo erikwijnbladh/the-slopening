@@ -214,7 +214,7 @@ static func commas(value: int) -> String:
 
 
 static func money(value: int) -> String:
-	return "$"+commas(value)+"M"
+	return "$"+commas(value)+"M" if value else "$0"
 
 
 static func duration(seconds: float) -> String:

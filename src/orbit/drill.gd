@@ -75,10 +75,25 @@ func aim(origin: Vector3, dir: Vector3) -> bool:
 		return true
 	# On the core or an exposed wall, let the brush catch the rim.
 	if closest!=NONE:
-		target = _rim(closest,clampf(job.radius()*1.35,.052,.25))
+		# Enough adjacent cells to fill the first bin in one satisfying
+		# hold. A large nozzle can keep paring back a local bank of material.
+		target = _rim(closest,clampf(job.radius()*1.56,.075,.34))
 		if target!=NONE:
 			point = grid.axes[target]*float(Contract.RADII[job.depth[target]])
 	return target!=NONE
+
+
+func pick_limit(origin: Vector3, dir: Vector3) -> float:
+	if target!=NONE or ring!=NONE:
+		return origin.distance_to(point)+.012
+	var core := _entry(origin,dir,Contract.RADII.back())
+	return core if core>=0 else INF
+
+
+func tag(id: int) -> void:
+	ring = NONE
+	target = id
+	point = grid.axes[id]
 
 
 func _rim(start: int, radius: float) -> int:
