@@ -24,6 +24,7 @@ Open [project.godot](project.godot) in **Godot 4.7.2 Standard**, let it import t
 | Sell and upgrade | E | X |
 | Return to the shack | Hold R | Hold Y |
 | Flashlight | F | D-pad up |
+| Island guide | Tab, then Q or E | View, then LB or RB |
 | Pause | Esc | Menu |
 | Fullscreen | F11 | Options |
 

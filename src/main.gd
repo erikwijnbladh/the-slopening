@@ -16,6 +16,7 @@ const Sound := preload("res://src/effects/soundscape.gd")
 const Suction := preload("res://src/effects/suction.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const Preferences := preload("res://src/play/preferences.gd")
+const Journal := preload("res://src/ui/journal.gd")
 const Menu := preload("res://src/ui/menu.gd")
 const Shop := preload("res://src/ui/shop.gd")
 
@@ -34,6 +35,7 @@ var stream := Suction.new()
 var player := Player.new()
 var hud := Hud.new()
 var menu := Menu.new()
+var journal := Journal.new()
 var prefs := Preferences.new()
 var title_cam := Camera3D.new()
 var panorama := 0.0
@@ -111,6 +113,14 @@ func _ready() -> void:
 	menu.chosen.connect(_menu_action)
 	menu.adjusted.connect(_adjust_setting)
 	menu.moved.connect(func(): sound.play("switch",.115,1.52))
+	journal.book = book
+	journal.resort = resort
+	journal.finds = finds
+	journal.player = player
+	add_child(journal)
+	journal.hide()
+	journal.closed.connect(resume)
+	journal.moved.connect(func(): sound.play("switch",.115,1.52))
 	prefs.apply(self,true,not testing)
 	var direct := get_tree().root.has_meta("launch_beach")
 	if direct:
@@ -158,8 +168,12 @@ func _input(e: InputEvent) -> void:
 		return
 	shop.is_pad = hud.is_pad
 	menu.is_pad = hud.is_pad
+	journal.is_pad = hud.is_pad
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F11:
 		_adjust_setting(9,1)
+		return
+	if mode == Mode.JOURNAL:
+		journal.handle(e)
 		return
 	if mode == Mode.MENU:
 		menu.handle(e)
@@ -172,6 +186,9 @@ func _input(e: InputEvent) -> void:
 			pause_game()
 		return
 	if mode != Mode.BEACH:
+		return
+	if e.is_action_pressed("journal"):
+		guide()
 		return
 	if e is InputEventMouseMotion and (testing or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
 		player.look(e.screen_relative * player.sensitivity * 0.0021)
@@ -281,6 +298,8 @@ func _refresh_hud(dt: float) -> void:
 		hud.home = hud.size * Vector2(2.0 if right else -1.0,0.52)
 	else:
 		hud.home = player.camera.unproject_position(target)
+	hud.toggle = prefs.values[5]!=0
+	journal.update_waypoint(hud)
 	hud.tick(dt)
 
 
@@ -316,6 +335,18 @@ func purchase(part: int) -> void:
 		shop.feedback("Already fully upgraded" if price<0 else "Earn %s more" % Career.dollars(price-book.cash),-1)
 
 
+func guide() -> void:
+	mode = Mode.JOURNAL
+	sticky = false
+	menu.hide()
+	hud.hide()
+	fire_stop()
+	sound.play("zip",.42,1.04)
+	journal.open()
+	if not testing:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
 func pause_game() -> void:
 	mode = Mode.MENU
 	sticky = false
@@ -335,6 +366,7 @@ func resume() -> void:
 	player.camera.make_current()
 	vacuum.show()
 	menu.hide()
+	journal.hide()
 	_hold_off = Input.is_action_pressed("vacuum")
 	shop.hide()
 	hud.show()
@@ -347,7 +379,7 @@ func _on_find(kind: int, value: int) -> void:
 	var rare := kind < Finds.SPECIAL_COUNT
 	hud.pickup("%s   +%s" % [Finds.NAMES[kind],Career.dollars(value)],rare or kind==18)
 	if rare:
-		hud.alert("Souvenir found   ·   %d of %d" % [finds.count_special(),Finds.SPECIAL_COUNT],3.2)
+		hud.alert("Souvenir  %d / %d    ·    %s   Island guide" % [finds.count_special(),Finds.SPECIAL_COUNT,"View" if hud.is_pad else "Tab"],3.2)
 
 
 func _on_open(index: int, value: int) -> void:
@@ -427,6 +459,8 @@ func _menu_action(key: String) -> void:
 		"return":
 			go_home()
 			resume()
+		"map":
+			guide()
 		"slots":
 			_slots()
 			menu.open("slots")

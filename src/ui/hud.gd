@@ -10,7 +10,11 @@ var active := false
 var returning := 0.0
 var home := Vector2.ZERO
 var fill := 0.0
-var resetting := false
+var waypoint := -1
+var waypoint_text := ""
+var waypoint_at := Vector2.ZERO
+var waypoint_distance := 0.0
+var toggle := false
 var reticle := 0.0
 var flash := 0.0
 var surge := 1.0
@@ -68,6 +72,8 @@ func _draw() -> void:
 	var full := book.fullness() >= 1.0
 	if not near_counter and (full or returning > 0):
 		_home()
+	if waypoint>=0 and not full and returning<=0.0:
+		_waypoint()
 	# A dot stays precise at rest. The ring briefly grows with each cut.
 	var dot := GOLD if full or focus=="shop" else PAPER
 	draw_circle(c,4.6,SHADOW,true,-1,true)
@@ -88,7 +94,7 @@ func _draw() -> void:
 	elif book.finished:
 		pass
 	elif book.sales == 0 and book.sand_units == 0:
-		_prompt("RT" if is_pad else "LMB","Hold to vacuum sand")
+		_prompt("RT" if is_pad else "LMB","Vacuum sand" if toggle else "Hold to vacuum sand")
 	elif focus == "far" and active:
 		_prompt("", "Move closer")
 	elif focus == "stone" and active:
@@ -119,6 +125,28 @@ func _bin() -> void:
 		box(Rect2(a,Vector2(152,11)),SHADOW,4)
 		if thrust > 0.02:
 			box(Rect2(a+Vector2(2,2),Vector2(148*thrust,7)),Color("92ebfb"),3)
+
+
+func _waypoint() -> void:
+	var pos := waypoint_at.clamp(Vector2(82,185),size-Vector2(82,175))
+	var arrow := Vector2.DOWN if waypoint_at.is_equal_approx(pos) else (waypoint_at-pos).normalized()
+	var p := Vector2(49,109)
+	draw_circle(p,19,INK,true,-1,true)
+	draw_circle(p,16,RED,true,-1,true)
+	var flag := str(waypoint+1) if waypoint<6 else "?"
+	words(flag,p,21,PAPER,1,DISPLAY)
+	words(waypoint_text,p+Vector2(32,-2),23,PAPER,0,TEXT,5)
+	if waypoint_distance<1.6:
+		return
+	if pos.distance_to(size*.5)<92:
+		pos = size*.5-Vector2(0,122)
+		arrow = Vector2.DOWN
+	draw_circle(pos,18,INK,true,-1,true)
+	draw_circle(pos,15,RED,true,-1,true)
+	words(flag,pos,19,PAPER,1,DISPLAY)
+	triangle(pos+arrow*22,arrow,7,INK)
+	triangle(pos+arrow*22,arrow,5,RED)
+	words("%d m"%roundi(waypoint_distance),pos-Vector2(0,36),21,PAPER,1,TEXT,5)
 
 
 func _home() -> void:

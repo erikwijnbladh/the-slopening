@@ -23,6 +23,7 @@ const HOW := [
 	["Sell & upgrade","E","X"],
 	["Return to shack","Hold R","Hold Y"],
 	["Torch","F","D-pad up"],
+	["Island guide","Tab","View"],
 	["Pause","Esc","Menu"]
 ]
 var prefs: Preferences
@@ -63,7 +64,7 @@ func open(next: String) -> void:
 			if not OS.has_feature("web"):
 				rows.append("quit")
 		"pause":
-			rows.assign(["resume","return","options","controls","title"])
+			rows.assign(["resume","map","return","options","controls","title"])
 		"options":
 			for i in Preferences.NAMES.size():
 				rows.append(str(i))
@@ -110,7 +111,7 @@ func _rect(key: String) -> Rect2:
 	if page=="title":
 		return Rect2(_title_pos()+Vector2(-12,336+index*62),Vector2(385,56))
 	if page=="pause":
-		return Rect2(_root_point()+Vector2(127,181+index*94),Vector2(534,72))
+		return Rect2(_root_point()+Vector2(127,153+index*87),Vector2(534,72))
 	var offset := _root_point()
 	if key=="back":
 		return Rect2(offset+Vector2(290,695),Vector2(208,56))
