@@ -1,8 +1,7 @@
 extends SceneTree
 
 const Sand := preload("res://src/world/sand.gd")
-const Finds := preload("res://src/world/finds.gd")
-const Career := preload("res://src/play/career.gd")
+const Suction := preload("res://src/effects/suction.gd")
 
 func _initialize() -> void:
 	var sand := Sand.new()
@@ -26,6 +25,14 @@ func _initialize() -> void:
 	assert(sand.fallen_units > 180*255)
 	assert(sand.fell_at(p+Vector3(1.34,1.44,.52)))
 	assert(amount + first == start - sand.mass)
+	var stream := Suction.new()
+	stream._ready()
+	stream.cave_in(sand)
+	stream.tick(.16,p)
+	assert(stream.multimesh.visible_instance_count>0 and stream.grains.size()<=172)
+	stream.tick(1.2,p)
+	assert(stream.grains.is_empty())
+	stream.free()
 	assert(sand.scoop(p,.38)==0 and sand.fallen.is_empty())
 	print("Cantilever held. Support removed, whole shelf collected exactly once.")
 	quit()

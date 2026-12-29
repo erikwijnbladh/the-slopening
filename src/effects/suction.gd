@@ -2,7 +2,8 @@ extends MultiMeshInstance3D
 ## Swirling grains follow a curved path from the ACTUAL impact to the moving
 ## mouth of the tool. They keep travelling for a beat after the trigger lifts.
 const Career := preload("res://src/play/career.gd")
-const LIMIT := 560
+const Sand := preload("res://src/world/sand.gd")
+const LIMIT := 640
 const SANDS := [Color("efc77a"),Color("e99c57"),Color("d87c4b"),Color("915043")]
 var rng := RandomNumberGenerator.new()
 var grains: Array[Chip] = []
@@ -20,6 +21,7 @@ class Chip:
 	var speed: float
 	var turn: Basis
 	var color: Color
+	var drop := 0.0
 
 
 func _ready() -> void:
@@ -67,6 +69,39 @@ func burst(center: Vector3, normal: Vector3, radius: float, depth: float, big: b
 		grains.append(chip)
 
 
+## Large clumps start at the actual disconnected spans, drop under their
+## own weight, then get caught in the stream. Bound the work on huge shelves.
+func cave_in(field: Sand) -> void:
+	var cols := field.fallen.keys()
+	var n := mini(172,mini(LIMIT-grains.size(),int(2.6*field.fallen_units/255.0)))
+	if cols.is_empty() or n<2:
+		return
+	for i in n:
+		var col: int = cols[rng.randi_range(0,cols.size()-1)]
+		var mask := field.fallen[col]
+		var y := 0
+		while mask and not (mask&1):
+			mask >>= 1
+			y += 1
+		while mask>1 and rng.randf()<.75 and mask&2:
+			mask >>= 1
+			y += 1
+		var g := Chip.new()
+		g.axis = Vector3.UP
+		g.right = Vector3.RIGHT
+		g.start = Sand.ORIGIN+Vector3(col%Sand.ROW-1,y,col/Sand.ROW-1)*Sand.STEP
+		g.angle = rng.randf_range(0,TAU)
+		g.orbit = rng.randf_range(.02,.24)
+		g.spin = rng.randf_range(1.6,4.7)
+		g.scale = rng.randf_range(.074,.262)
+		g.age = -rng.randf_range(0,.14)
+		g.speed = rng.randf_range(1.05,1.86)
+		g.turn = Basis.from_euler(Vector3(g.angle,g.spin,g.age))
+		g.drop = minf(g.start.y*.72,rng.randf_range(.6,2.4))
+		g.color = SANDS[Career.grade(field.initial_height(g.start)-g.start.y)]
+		grains.append(g)
+
+
 func tick(dt: float, destination: Vector3) -> void:
 	var index := 0
 	for i in range(grains.size()-1,-1,-1):
@@ -81,9 +116,12 @@ func tick(dt: float, destination: Vector3) -> void:
 		var u := 1.0-t
 		var a := g.angle + g.spin*t*t
 		var offset := g.right*cos(a) + g.axis.cross(g.right)*sin(a)
-		var point := g.start.lerp(destination,t*(.26+.74*t))
+		var point := g.start.lerp(destination,t*t*t if g.drop>0.0 else t*(.26+.74*t))
 		point += offset * g.orbit * u
-		point += (g.axis*.31 + Vector3.UP*.43) * sin(t*PI) * minf(1.4,g.start.distance_to(destination)*.34)
+		if g.drop>0.0:
+			point.y -= minf(g.drop,4.9*t*t)*smoothstep(0,.44,u)
+		else:
+			point += (g.axis*.31 + Vector3.UP*.43) * sin(t*PI) * minf(1.4,g.start.distance_to(destination)*.34)
 		var scale_factor := g.scale * minf(1.0, u*2.9)
 		var turn := g.turn.rotated(g.axis, t*g.spin*2.5).scaled(Vector3.ONE*scale_factor)
 		multimesh.set_instance_transform(index,Transform3D(turn,point))

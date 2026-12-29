@@ -310,7 +310,9 @@ func aim_and_cut(pressed: bool, big: bool) -> int:
 			finds.collapsed()
 			resort.after_cut(center,90.0)
 			var cave_in := terrain.field.fallen_units * Terrain.Sand.PER_UNIT
-			if cave_in >= 1.0:
+			if cave_in >= .16:
+				stream.cave_in(terrain.field)
+			if cave_in >= .45:
 				hud.pickup("Cave-in   +%.1f m³" % cave_in,true)
 		else:
 			resort.after_cut(center,radius)

@@ -6,7 +6,8 @@ const LOOPS := ["breakers","motor0","motor1","motor2","grains","rattle"]
 const EVENTS := [
 	"step0","step1","step2","step3","wood0","wood1","wood2","starter",
 	"spill","launch","whistle","cash","duck","clack","zip","switch",
-	"ratchet","crumble","bell","coin","bonus","pop","surge"
+	"ratchet","crumble","bell","coin","bonus","pop","surge",
+	"tap0","tap1","gulp","cave"
 ]
 var silent := AudioServer.get_driver_name()=="Dummy" and not OS.has_feature("movie")
 var sounds: Dictionary[String,AudioStream] = {}
@@ -34,6 +35,7 @@ var _quiet := 0.0
 var _playing := false
 var _trinket_delay := 0.0
 var _last_step := 0
+var _tap := 0
 
 
 func _ready() -> void:
@@ -44,6 +46,10 @@ func _ready() -> void:
 	if silent:
 		set_process(false)
 		return
+	if AudioServer.get_bus_effect_count(0)==0:
+		var limit := AudioEffectHardLimiter.new()
+		limit.ceiling_db = -1.0
+		AudioServer.add_bus_effect(0,limit)
 	for key in LOOPS:
 		var b := AudioStreamPlayer.new()
 		b.stream = sounds[key]
@@ -100,11 +106,11 @@ func _process(dt: float) -> void:
 	radio.volume_linear = lerpf(radio.volume_linear,output,1.0-exp(-dt*2.7))
 	_blend("breakers",ambience*lerpf(.26,.64,_shore)*(1.0-_power*.28))
 	_power = move_toward(_power,1.0 if _active else 0.0,dt*(6.4 if _active else 3.7))
-	_grains = move_toward(_grains,0.0,dt*1.72)
+	_grains = move_toward(_grains,0.0,dt*(2.85+.44*_rpm))
 	_jet = move_toward(_jet,0.0,dt*3.1)
 	_whirl = move_toward(_whirl,0.0,dt*.96)
 	var pitch := 0.68 + _power * .26 + _rpm * .026 + _fill * .076 + _grains * .031
-	var gain := effects*_power*(.219 if _motor_index==0 else .287)
+	var gain := effects*_power*(.27 if _motor_index==0 else .315)
 	for i in 3:
 		var volume := gain if i==_motor_index else 0.0
 		var engine := pitch
@@ -112,9 +118,9 @@ func _process(dt: float) -> void:
 			volume += .47*_jet*effects + .38*_whirl*effects
 			engine *= 1.0-_jet*.24+_whirl*.23
 		_blend("motor%d"%i,volume,engine)
-	var texture := (0.27+0.73*_grains)*_power*effects
-	_blend("grains", texture*.72, 0.89+.31*_grains)
-	_blend("rattle",effects*_grains*.66,.94+.15*_grains)
+	var texture := (0.16+0.84*_grains)*_power*effects
+	_blend("grains", texture*.59, 0.89+.31*_grains)
+	_blend("rattle",effects*_grains*.55,.94+.15*_grains)
 
 
 func drive(running: bool, tier: int, rpm: int, fullness: float, at: Vector3, flight: bool) -> void:
@@ -157,8 +163,15 @@ func cut(big: bool, dropped: float) -> void:
 		_whirl = 1.0
 		play("surge",.81,.78)
 		play("spill",.68,1.0,.07)
-	if dropped > 0.65:
-		play("crumble",.56,rng.randf_range(.85,1.12))
+		play("gulp",.26,.94,.13)
+	else:
+		_tap = 1-_tap
+		var strength := .21-.013*_rpm
+		var pitch := rng.randf_range(.81,1.03)+.23*_fill-.083*_motor_index
+		play("tap"+str(_tap),strength,pitch)
+	if dropped > 0.35:
+		play("crumble",.52,rng.randf_range(.85,1.12))
+		play("cave",.34,rng.randf_range(.84,1.08))
 
 
 func pickup(kind: int) -> void:
