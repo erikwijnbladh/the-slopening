@@ -1,7 +1,11 @@
 extends Node
 
 const Terrain := preload("res://src/world/terrain.gd")
+const Finds := preload("res://src/world/finds.gd")
+const Resort := preload("res://src/world/resort.gd")
+const Places := preload("res://src/world/locations.gd")
 const Island := preload("res://src/world/island.gd")
+const Coast := preload("res://src/world/coast.gd")
 const TradingPost := preload("res://src/world/trading_post.gd")
 const Player := preload("res://src/play/player.gd")
 const Controls := preload("res://src/play/controls.gd")
@@ -16,6 +20,9 @@ enum Mode { BEACH, SHOP, PAUSE }
 
 var island := Island.new()
 var terrain := Terrain.new()
+var finds := Finds.new()
+var resort := Resort.new()
+var coast := Coast.new()
 var post := TradingPost.new()
 var vacuum := Vacuum.new()
 var stream := Suction.new()
@@ -55,12 +62,20 @@ func _ready() -> void:
 		save_blocked = not testing and storage.exists()
 		terrain.build()
 	add_child(post)
+	add_child(coast)
+	add_child(resort)
+	resort.build(book,terrain.field)
+	resort.uncovered.connect(_on_open)
 	add_child(player)
 	player.camera.add_child(vacuum)
 	vacuum.equip(book.levels[0],false)
 	if data:
 		player.warp(data.position,data.yaw,data.pitch)
 	add_child(stream)
+	add_child(finds)
+	finds.build(book,terrain.field,coast.short_wind)
+	finds.update_nearby(player.position,true)
+	finds.picked_up.connect(_on_find)
 	hud.book = book
 	shop.book = book
 	add_child(hud)
@@ -144,6 +159,7 @@ func _physics_process(dt: float) -> void:
 	aim_and_cut(firing, surge)
 	vacuum.tick(dt,player,firing,book.fullness())
 	stream.tick(dt,vacuum.mouth())
+	finds.tick(dt,player.camera.global_position,vacuum.mouth())
 	_refresh_hud(dt)
 
 
@@ -176,6 +192,8 @@ func aim_and_cut(pressed: bool, big: bool) -> int:
 			charge = 0.0
 			book.bursts += 1
 		book.add_sand(amount,depth)
+		finds.sweep(center,radius)
+		resort.after_cut(center,radius)
 		stream.burst(point,hit.normal,radius,depth,big)
 		vacuum.kick = 1.4 if big else 0.56
 		hud.flash = 1.0
@@ -241,3 +259,14 @@ func resume() -> void:
 	hud.show()
 	if not testing:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_find(kind: int, value: int) -> void:
+	var rare := kind < Finds.SPECIAL_COUNT
+	hud.pickup("%s   +%s" % [Finds.NAMES[kind],Career.dollars(value)],rare or kind==18)
+	if rare:
+		hud.alert("Souvenir found   ·   %d of %d" % [finds.count_special(),Finds.SPECIAL_COUNT],3.2)
+
+
+func _on_open(index: int, value: int) -> void:
+	hud.alert("%s uncovered   ·   +%s" % [Places.NAMES[index],Career.dollars(value)],4.4)

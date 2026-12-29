@@ -1,7 +1,7 @@
 shader_type sky;
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform vec3 sun = vec3(-0.49, 0.74, 0.46);
+uniform vec3 sun = vec3(-0.865, 0.72, 0.275);
 uniform vec3 blue : source_color = vec3(0.078, 0.411, 0.705);
 uniform vec3 horizon : source_color = vec3(0.847, 0.95, 0.967);
 uniform vec3 cloud : source_color = vec3(1.0, 0.992, 0.946);

@@ -1,7 +1,7 @@
 extends Node3D
 ## The permanent island floor, the surf and the daylight rig.
 
-const SUN_DIR := Vector3(-0.49, 0.74, 0.46)
+const SUN_DIR := Vector3(-0.865, 0.72, 0.275)
 const NOISE := preload("res://assets/noise.png")
 var environment := Environment.new()
 var sun := DirectionalLight3D.new()
@@ -29,11 +29,11 @@ func build() -> void:
 	sky_node.environment = environment
 	add_child(sky_node)
 	sun.light_color = Color("fff0df")
-	sun.light_energy = 0.195
+	sun.light_energy = 0.214
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.036
 	sun.shadow_normal_bias = 1.1
-	sun.directional_shadow_max_distance = 66.0
+	sun.directional_shadow_max_distance = 43.0
 	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_split_1 = 0.082
 	sun.directional_shadow_split_2 = 0.24

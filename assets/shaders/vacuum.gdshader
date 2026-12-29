@@ -21,7 +21,7 @@ void fragment() {
 		base = paint_override;
 	}
 	vec3 n = normalize(NORMAL);
-	vec3 sun = normalize((VIEW_MATRIX * vec4(-0.49, 0.74, 0.46, 0.0)).xyz);
+	vec3 sun = normalize((VIEW_MATRIX * vec4(-0.865, 0.72, 0.275, 0.0)).xyz);
 	vec3 key = normalize(vec3(-0.65,0.93,0.73));
 	vec3 grain = texture(noise_tex, (local.xy + local.z * vec2(-0.57,0.83)) * 6.0).rgb;
 	float rough = max(0.12,UV.x);

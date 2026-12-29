@@ -52,8 +52,8 @@ func _draw() -> void:
 	var pct := minf(1.0,progress)*100
 	coin(Vector2(51,50),20)
 	words(Career.dollars(book.cash),Vector2(84,47),37,PAPER,0,DISPLAY,7)
-	words(("%.2f%%" if pct<1.0 else "%.1f%%") % pct,Vector2(size.x-34,44),33,PAPER,2,DISPLAY,6)
-	words("BEACH CLEAR",Vector2(size.x-34,81),19,PAPER,2,TEXT,5)
+	words(("%.3f%%" if 0.0<pct and pct<0.1 else ("%.2f%%" if pct<1.0 else "%.1f%%")) % pct,Vector2(size.x-34,38),31,PAPER,2,DISPLAY,6)
+	words("BEACH CLEAR",Vector2(size.x-34,70),18,PAPER,2,TEXT,5)
 	if not book.finished:
 		_bin()
 	if lifetime>0:

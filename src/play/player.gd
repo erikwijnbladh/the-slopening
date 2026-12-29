@@ -6,7 +6,7 @@ signal landed(speed: float)
 const STAND := 1.80
 const LOW := 1.15
 const WIDTH := 0.31
-const SPAWN := Vector3(-2.18, 0.14, 27.79)
+const SPAWN := Vector3(-2.44, 0.072, 27.79)
 var camera := Camera3D.new()
 var light := SpotLight3D.new()
 var collider := CollisionShape3D.new()
@@ -55,7 +55,7 @@ func _ready() -> void:
 	light.light_color = Color("fff3dc")
 	light.visible = false
 	camera.add_child(light)
-	warp(SPAWN, -40, -10.5)
+	warp(SPAWN, -42.5, -10.0)
 
 
 func warp(to: Vector3, yaw: float, pitch: float) -> void:
@@ -132,7 +132,7 @@ func move_player(dt: float) -> void:
 		position.x = dist.x
 		position.z = dist.y
 	if position.y < -2.0:
-		warp(SPAWN, -40, -10.5)
+		warp(SPAWN, -42.5, -10.0)
 	var walking := is_on_floor() and input.length_squared() > 0.04
 	if walking:
 		travel += get_position_delta().length() * 1.86

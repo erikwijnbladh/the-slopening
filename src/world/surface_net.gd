@@ -74,7 +74,10 @@ static func polygonize(start: Vector3i, density: PackedByteArray, heights: Packe
 				if (d ^ h) < 0:
 					v += Vector3(1, (d + 0.5) / (d - h), 1)
 					n += 1
-				v = (Vector3(x, y, z) + v / n) * Sand.STEP + Sand.ORIGIN
+				v /= n
+				var fx := v.x
+				var fz := v.z
+				v = (Vector3(x, y, z) + v) * Sand.STEP + Sand.ORIGIN
 				var normal := Vector3(
 					a + c + e + g - b - d - f - h,
 					a + b + c + d - e - f - g - h,
@@ -83,7 +86,8 @@ static func polygonize(start: Vector3i, density: PackedByteArray, heights: Packe
 				positions.push_back(v)
 				normals.push_back(normal if normal != Vector3.ZERO else Vector3.UP)
 				var col := 1 + x + (z + 1) * ROW
-				var depth := (heights[col] + heights[col + 1] + heights[col + ROW] + heights[col + ROW + 1]) * 0.25 - v.y
+				var depth := lerpf(lerpf(heights[col],heights[col+1],fx),
+					lerpf(heights[col+ROW],heights[col+ROW+1],fx),fz) - v.y
 				attributes.push_back(Vector2(depth, v.y))
 				# Each crossing owns one quad. The one-cell skirt supplies the
 				# other three vertices at the negative sides of chunk boundaries.

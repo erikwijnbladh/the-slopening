@@ -2,6 +2,7 @@
 ## lets adjacent surface-net chunks share vertices without sharing any meshes.
 extends RefCounted
 
+const Places := preload("res://src/world/locations.gd")
 const SIDE := 12
 const NX := SIDE * 14
 const NY := SIDE * 5
@@ -36,7 +37,7 @@ static func height(x: float, z: float) -> float:
 	h += 5.3 * exp(-((x - 13.0) ** 2 / 60.0 + (z - 7.0) ** 2 / 84.0))
 	h += 2.7 * exp(-((x + 3.0) ** 2 / 82.0 + (z - 16.0) ** 2 / 35.0))
 	h += 0.28 * sin(z * 0.8 - x * 0.43 + 0.7 * sin(x * 0.72)) + 0.15 * sin(x * 1.35 + z * 0.25)
-	h = minf(h, edge * 0.49)
+	h = minf(h, edge * 0.49 + 0.028 * pow(maxf(0.0, edge - 3.5), 2))
 	var cutout := Vector2(maxf(absf(x - 6.8) - 4.5, 0.0), maxf(22.0 - z, 0.0)).length()
 	var t := minf(1.0, absf(h - cutout * 0.72) / 1.15)
 	return maxf(0.0, minf(h, cutout * 0.72) - 0.2875 * (1.0 - t) * (1.0 - t))
@@ -62,6 +63,17 @@ func generate() -> void:
 				density[i] = d
 				full += d
 				i += PLANE
+	# Rooms that cannot be entered contain no saleable sand. Leave a small
+	# seam under the render mesh, so an uncovered wall never shows a gap.
+	for room: AABB in Places.ROOMS:
+		var a := Vector3i(((room.position+Places.POSITIONS[5]-ORIGIN+Vector3.ONE*.12)/STEP).ceil())
+		var b := Vector3i(((room.end+Places.POSITIONS[5]-ORIGIN-Vector3.ONE*.12)/STEP).floor())
+		for y in range(a.y,b.y+1):
+			for z in range(a.z,b.z+1):
+				for x in range(a.x,b.x+1):
+					var index := OFFSET+x+y*PLANE+z*ROW
+					full -= density[index]
+					density[index] = 0
 	mass = full
 	mark_surface()
 

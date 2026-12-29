@@ -12,6 +12,13 @@ varying vec3 world;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float r = length(world.xz);
+	// Round the outside of the mesh into a continuous horizon.
+	if(r>190.0) {
+		vec2 radial = normalize(world.xz);
+		float edge = 280.0 / max(abs(radial.x),abs(radial.y));
+		VERTEX.xz = radial * mix(190.0,345.0,(r-190.0)/(edge-190.0));
+		world.xz = VERTEX.xz;
+	}
 	float swell = sin(r * 2.05 + TIME * 1.1) * 0.065 + sin(world.x * 2.8 + TIME * 1.71) * 0.019;
 	VERTEX.y += swell;
 }
@@ -33,7 +40,7 @@ void fragment() {
 	float foaminess = (1.0 - smoothstep(0.35, 2.68, tide)) * smoothstep(0.81, 1.16, roll);
 	foaminess += 1.0 - smoothstep(0.21, 0.71, tide + noise.g * 0.5);
 	foaminess += 0.6 * smoothstep(0.776, 0.846, wave);
-	vec3 sun_dir = normalize(vec3(-0.49, 0.74, 0.46));
+	vec3 sun_dir = normalize(vec3(-0.865, 0.72, 0.275));
 	vec3 glance = normalize(CAMERA_POSITION_WORLD - world);
 	float path = max(0.0, dot(normalize(sun_dir.xz), normalize(-glance.xz)));
 	float spec = smoothstep(0.63, 0.77, wave) * pow(path, 8.0);
