@@ -12,6 +12,7 @@ const LABELS := {
 	"quit":"Quit", "resume":"Resume", "map":"Island guide", "return":"Return to shack",
 	"title":"Save and exit to title", "back":"Back", "stay":"Keep this save",
 	"reset":"Start over", "restore":"Reset options",
+	"orbit":"Launch into orbit", "beach":"Return to the beach",
 	"keys":"Rebind keys", "reset_keys":"Reset keys"
 }
 const HOW := [
@@ -68,10 +69,14 @@ func open(next: String) -> void:
 	match page:
 		"title":
 			rows.assign(["continue" if slot_used[prefs.slot] else "new","slots","options","controls","credits"])
+			if book.has_hose():
+				rows.insert(1,"beach" if book.orbit.active else "orbit")
 			if not OS.has_feature("web"):
 				rows.append("quit")
 		"pause":
 			rows.assign(["resume","map","return","options","controls","title"])
+			if book.has_hose():
+				rows.insert(1,"orbit")
 		"options":
 			for i in Preferences.NAMES.size():
 				rows.append(str(i))
@@ -121,9 +126,9 @@ func _title_pos() -> Vector2:
 func _rect(key: String) -> Rect2:
 	var index := rows.find(key)
 	if page=="title":
-		return Rect2(_title_pos()+Vector2(-12,336+index*62),Vector2(385,56))
+		return Rect2(_title_pos()+Vector2(-12,336+index*(58 if rows.size()>6 else 62)),Vector2(421,54))
 	if page=="pause":
-		return Rect2(_root_point()+Vector2(127,153+index*87),Vector2(534,72))
+		return Rect2(_root_point()+Vector2(127,144+index*(75 if rows.size()>6 else 87)),Vector2(534,64))
 	var offset := _root_point()
 	if key=="back":
 		if page in ["keys","controls"]:
@@ -292,7 +297,16 @@ func _draw() -> void:
 	for i in rows.size():
 		var key := rows[i]
 		if LABELS.has(key):
-			_button(_rect(key),LABELS[key],selection==i,key=="reset")
+			_button(_rect(key),_label(key),selection==i,key=="reset")
+
+
+func _label(key: String) -> String:
+	if key=="orbit" or (key=="continue" and book.orbit.active):
+		if book.orbit.finished:
+			return "Orbital report"
+		if book.orbit.entered:
+			return "Resume orbit"
+	return LABELS[key]
 
 
 func _card(p: Vector2, dimensions: Vector2, title: String) -> void:
@@ -320,7 +334,7 @@ func _title() -> void:
 		var key := rows[i]
 		var r := _rect(key)
 		var primary := i==selection
-		var text: String = LABELS[key]
+		var text := _label(key)
 		if primary:
 			box(r.grow(3),INK,10)
 			box(r,GOLD,8)

@@ -5,6 +5,7 @@ signal track(part: int)
 signal leave
 signal requested_sweep
 signal requested_trip
+signal requested_orbit
 signal moved
 
 const Career := preload("res://src/play/career.gd")
@@ -101,9 +102,20 @@ func _trip_index() -> int:
 	return NAMES.size() + 1 + int(final_available)
 
 
+func _launch_index() -> int:
+	return _trip_index()+int(round_trip())
+
+
+func _launch_button() -> Rect2:
+	return Rect2(WIDTH+GAP,HEIGHT-66,CARD.x,65)
+
+
 func handle(e: InputEvent) -> void:
 	var previous := selected
-	var count := _trip_index() + int(round_trip())
+	var count := _launch_index()+int(book.has_hose())
+	if book.has_hose() and e.is_action_pressed("journal"):
+		requested_orbit.emit()
+		return
 	if round_trip() and e.is_action_pressed("return"):
 		requested_trip.emit()
 		return
@@ -122,6 +134,8 @@ func handle(e: InputEvent) -> void:
 		for i in NAMES.size():
 			if _row(i).has_point(p):
 				index = i
+		if book.has_hose() and _launch_button().has_point(p):
+			index = _launch_index()
 		if _back().has_point(p):
 			index = NAMES.size()
 		if final_available and _sweep().has_point(p):
@@ -141,7 +155,9 @@ func handle(e: InputEvent) -> void:
 
 
 func _activate() -> void:
-	if selected == NAMES.size():
+	if book.has_hose() and selected==_launch_index():
+		requested_orbit.emit()
+	elif selected == NAMES.size():
 		leave.emit()
 	elif final_available and selected==NAMES.size()+1:
 		requested_sweep.emit()
@@ -204,6 +220,18 @@ func _draw() -> void:
 		elif book.levels[Career.Part.BOOTS]>0:
 			hint = "Hold %s on the beach for a round trip"%("Y" if is_pad else Controls.shortcut("return"))
 		words(hint,Vector2(33,696),21,Color("586b65"))
+	if book.has_hose():
+		var launch := _launch_button()
+		var focus := selected==_launch_index()
+		var first := not book.orbit.entered
+		box(Rect2(launch.position+Vector2(0,5),launch.size),SHADOW,13)
+		box(launch,GOLD if focus or first else TEAL,12,4,INK)
+		var cap := "View" if is_pad else Controls.shortcut("journal")
+		var w := keycap(launch.position+Vector2(17,32),cap,PAPER,21)
+		var nameplate := "Launch into orbit" if first else "Resume orbit"
+		if book.orbit.finished:
+			nameplate = "Orbital report"
+		words(nameplate,launch.get_center()+Vector2(w*.5+7,0),30,INK if focus or first else CREAM,1,DISPLAY)
 	_poster(start+Vector2(WIDTH+GAP+CARD.x*.5,HEIGHT*.5))
 	draw_set_transform(Vector2.ZERO)
 

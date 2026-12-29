@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # A marker is required even if Godot hits the frame limit with a zero exit.
 CASES = {
     "grid": "Globe topology verified",
+    "flight": "Orbital flight: 0 failures.",
     "orbit": "Vacuumed the whole solar route",
     "terrain": "Terrain checks passed",
     "chunks": "Camera sees through a retired chunk immediately",

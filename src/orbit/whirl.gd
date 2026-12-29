@@ -1,0 +1,189 @@
+extends Node3D
+## Fistfuls of hot rock, water, stars and entire buildings trace a
+## narrowing helix into the actual mouth of the player's vacuum.
+
+const Globe := preload("res://src/orbit/globe.gd")
+const Drill := preload("res://src/orbit/drill.gd")
+const Grid := preload("res://src/orbit/grid.gd")
+const Contract := preload("res://src/orbit/contract.gd")
+const LIMIT := 700
+const TONES := [
+	[Color("25c8fb"),Color("78ca4a"),Color("e7fcff"),Color("ff6730"),Color("ffce46")],
+	[Color("f6b351"),Color("ffdb91"),Color("40cdd4"),Color("3eadea"),Color("c4fcff")],
+	[Color("ff9226"),Color("ff6a30"),Color("fffbed"),Color("fff4a8"),Color("ffc445")]
+]
+
+class Fragment:
+	var origin: Vector3
+	var axial: Vector3
+	var tangent: Vector3
+	var scale: float
+	var shade: Color
+	var time: float
+	var speed: float
+	var radius: float
+	var phase: float
+	var twist: float
+	var rotation: Basis
+	var toy: MeshInstance3D
+	var fine := false
+
+var camera: Camera3D
+var batch := MultiMeshInstance3D.new()
+var debris: Array[Fragment] = []
+var rng := RandomNumberGenerator.new()
+var motion := 1.0
+
+
+func _ready() -> void:
+	add_child(batch)
+	rng.seed = 380155
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/fragments.gdshader")
+	var shape := CylinderMesh.new()
+	shape.top_radius = .62
+	shape.bottom_radius = .46
+	shape.height = .79
+	shape.radial_segments = 6
+	shape.rings = 0
+	shape.material = mat
+	var source := MultiMesh.new()
+	source.transform_format = MultiMesh.TRANSFORM_3D
+	source.use_colors = true
+	source.mesh = shape
+	source.instance_count = LIMIT
+	source.visible_instance_count = 0
+	batch.multimesh = source
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	batch.custom_aabb = AABB(-Vector3.ONE*12,Vector3.ONE*24)
+
+
+func reset() -> void:
+	for piece in debris:
+		if piece.toy:
+			piece.toy.free()
+	debris.clear()
+	batch.multimesh.visible_instance_count = 0
+
+
+func _chip(point: Vector3, color: Color, size: float, big: bool, delay: float, model: MeshInstance3D = null) -> void:
+	if not model and debris.size()>=LIMIT:
+		return
+	var piece := Fragment.new()
+	piece.origin = point
+	piece.shade = color*rng.randf_range(.85,1.15)
+	piece.scale = size
+	piece.time = -delay
+	piece.speed = rng.randf_range(1.7,2.4)*(.81 if big else 1.0)
+	piece.radius = rng.randf_range(.038,.174)*(.64+.36*motion)
+	piece.phase = rng.randf_range(0,TAU)
+	piece.twist = rng.randf_range(3.9,7.23)
+	piece.axial = Vector3(sin(piece.phase),cos(piece.phase),.433).normalized()
+	piece.tangent = Vector3(piece.axial.y,-piece.axial.x,0)
+	piece.rotation = Basis(piece.axial,piece.phase)
+	if model:
+		piece.toy = model
+		model.reparent(self)
+		piece.rotation = model.basis
+		piece.speed = .978
+		piece.scale = 1.0
+		piece.radius *= 1.35
+	else:
+		piece.fine = size<.016
+		if piece.fine:
+			piece.speed *= 1.26
+	debris.append(piece)
+
+
+func gather(world: Globe, drill: Drill, big: bool) -> String:
+	var nameplate := ""
+	var cell_basis := world.ball.global_basis
+	var job := drill.job
+	var rake := drill.rake
+	var pick_count := 0
+	for id in rake:
+		var obj := world.towns.lift_toy(id)
+		if obj:
+			if world.towns.places.has(id) and (nameplate.is_empty() or nameplate in ["Rain cloud","Sailboat"]):
+				nameplate = world.towns.places[id]
+			if pick_count<18:
+				_chip(obj.global_position,Color.WHITE,1.0,big,rng.randf_range(0,.155),obj)
+				pick_count += 1
+			else:
+				obj.free()
+	var count := rake.size()+drill.belts.size()
+	if count==0:
+		return nameplate
+	var samples := mini(LIMIT-debris.size(),clampi(count*4,24,388 if big else 154))
+	for i in samples:
+		var element := (i*count)/samples
+		var point: Vector3
+		var color: Color
+		if element<rake.size():
+			var id := rake[element]
+			var layer := job.depth[id]-1
+			var axis := drill.grid.axes[id]
+			var kind := layer+2 if layer else drill.grid.land[id]
+			if job.body==Contract.Body.EARTH and layer==0 and kind==1 and Grid.terrain(axis).b>.44:
+				color = Color("ffc548")
+			else:
+				color = TONES[job.body][kind]
+			point = axis*float(Contract.RADII[layer])
+		else:
+			var id := drill.belts[element-rake.size()]
+			point = drill.ring_at(id)*rng.randf_range(.825,1.18)
+			color = Color("ffc557") if i%2 else Color("92eafa")
+		var primary := i%4==0
+		var scatter := Vector3(rng.randfn(),rng.randfn(),rng.randfn())
+		var size := rng.randf_range(.024,.046) if primary else rng.randf_range(.004,.0164)
+		_chip(world.global_position+cell_basis*(point+scatter*.013),color,size,big,rng.randf_range(0,.224))
+	return nameplate
+
+
+func collapse(world: Globe, count: int) -> void:
+	var basis := world.ball.global_basis
+	for i in count:
+		var axis := world.grid.axes[rng.randi_range(0,Grid.COUNT-1)]
+		var color: Color = TONES[world.job.body][rng.randi_range(0,4)]
+		_chip(world.global_position+basis*axis*rng.randf_range(.41,1.15),color,
+				rng.randf_range(.011,.074),true,rng.randf_range(0,.28))
+
+
+func tick(dt: float, mouth: Vector3) -> void:
+	var source := batch.multimesh
+	var k := 0
+	var destination := camera.global_position
+	for i in range(debris.size()-1,-1,-1):
+		var piece := debris[i]
+		piece.time += piece.speed*dt
+		if piece.time>=1.0:
+			if piece.toy:
+				piece.toy.free()
+			debris[i] = debris.back()
+			debris.pop_back()
+			continue
+		if piece.time<0:
+			continue
+		var t := piece.time
+		var a := piece.phase+t*piece.twist
+		var normal := (mouth-piece.origin).normalized()
+		var right := normal.cross(piece.tangent).normalized()
+		var across := normal.cross(right)
+		# Lift material off the surface before accelerating into the machine.
+		var loft := (destination-piece.origin).normalized()*minf(.74,mouth.distance_to(piece.origin)*.5)
+		var arc := piece.origin.lerp(mouth,t*t)+loft*(sin(PI*t)*.92)
+		var wander := (right*sin(a)+across*cos(a))*(piece.radius*sin(PI*t))
+		var pos := arc+wander
+		var spin := Basis(piece.axial,(t*piece.twist)*(.54+.46*motion))*piece.rotation
+		var distance := pos.distance_to(destination)
+		var taper := 1.-smoothstep(.72,1.0,t)
+		var shrink := clampf(distance/piece.origin.distance_to(destination),.29,1.0)
+		var factor := piece.scale*taper*shrink
+		var xf := Transform3D(spin.scaled(Vector3.ONE*maxf(factor,.00001)),pos)
+		if piece.toy:
+			piece.toy.transform = xf
+		else:
+			source.set_instance_transform(k,xf)
+			source.set_instance_color(k,piece.shade)
+			k += 1
+	source.visible_instance_count = k

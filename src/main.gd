@@ -23,13 +23,15 @@ const Journal := preload("res://src/ui/journal.gd")
 const Menu := preload("res://src/ui/menu.gd")
 const Shop := preload("res://src/ui/shop.gd")
 const Park := preload("res://src/play/park.gd")
+const Flight := preload("res://src/orbit/flight.gd")
 
-enum Mode { BEACH, SHOP, MENU, JOURNAL, FINALE, PARK }
+enum Mode { BEACH, SHOP, MENU, JOURNAL, FINALE, PARK, ORBIT }
 
 var controls := Controls.new()
 var island := Island.new()
 var grounds := Node3D.new()
 var park: Park
+var flight: Flight
 var terrain := Terrain.new()
 var finds := Finds.new()
 var resort := Resort.new()
@@ -132,6 +134,7 @@ func _ready() -> void:
 	shop.moved.connect(func(): sound.play("switch",.115,1.52))
 	shop.requested_sweep.connect(confirm_finish)
 	shop.requested_trip.connect(back_to_dig)
+	shop.requested_orbit.connect(launch)
 	add_child(sweep)
 	receipt.book = book
 	receipt.field = terrain.field
@@ -166,7 +169,9 @@ func _ready() -> void:
 		title()
 	else:
 		started = true
-		if not testing:
+		if book.orbit.active:
+			launch()
+		elif not testing:
 			Controls.capture(true)
 	if save_blocked:
 		hud.alert("Could not read the save. Autosave disabled.",9)
@@ -197,6 +202,8 @@ func _notification(what: int) -> void:
 			pause_game()
 		elif mode==Mode.PARK:
 			park.pause()
+		elif mode==Mode.ORBIT:
+			flight.pause()
 
 
 func _input(e: InputEvent) -> void:
@@ -210,7 +217,8 @@ func _input(e: InputEvent) -> void:
 		# Track tilts even during play. A release there should rearm menu
 		# navigation, while a held stick should never choose a new row.
 		var step := controls.ui_axis(e)
-		var playing := mode==Mode.BEACH or (mode==Mode.PARK and park.board.page==Park.Board.Page.PLAY)
+		var playing := mode==Mode.BEACH or (mode==Mode.PARK and park.board.page==Park.Board.Page.PLAY) or (
+				mode==Mode.ORBIT and flight.board.page==Flight.Page.PLAY)
 		if not playing and not step:
 			return
 	shop.is_pad = hud.is_pad
@@ -219,6 +227,9 @@ func _input(e: InputEvent) -> void:
 	receipt.is_pad = hud.is_pad
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F11 and menu.listening.is_empty():
 		_adjust_setting(9,1)
+		return
+	if mode==Mode.ORBIT:
+		flight.handle(e,hud.is_pad)
 		return
 	if mode == Mode.PARK:
 		park.handle(e,hud.is_pad)
@@ -257,6 +268,11 @@ func _input(e: InputEvent) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if mode==Mode.ORBIT:
+		auto_save += dt
+		if auto_save>=22.0 and not testing:
+			_orbit_save()
+		return
 	if mode != Mode.BEACH:
 		return
 	if not book.finished:
@@ -459,11 +475,15 @@ func _track_purchase(part: int) -> void:
 
 
 func purchase(part: int) -> void:
+	var first := not book.has_hose()
 	if book.buy(part):
 		sound.upgrade()
 		if part == Career.Part.NOZZLE:
 			vacuum.equip(book.levels[0])
-		shop.feedback("Fitted   ·   "+Shop.Catalog.PRODUCTS[part][book.levels[part]],part)
+		var fitted: String = Shop.Catalog.PRODUCTS[part][book.levels[part]]
+		if first:
+			fitted += "   ·   Free upgrade! Orbit hose unlocked"
+		shop.feedback("Fitted   ·   "+fitted,part)
 		save_game()
 	else:
 		sound.play("pop",.28,.6)
@@ -575,6 +595,54 @@ func _final_action(action: String) -> void:
 			else:
 				receipt.can_save = false
 				receipt.queue_redraw()
+
+
+func launch() -> void:
+	if not book.has_hose() or flight or mode not in [Mode.MENU,Mode.SHOP,Mode.BEACH]:
+		return
+	if save_blocked:
+		menu.open("slots")
+		return
+	fire_stop()
+	sticky = false
+	started = true
+	mode = Mode.ORBIT
+	# Keep every beach object in place. The orbit camera uses its own
+	# environment and hand, so neither the sun nor the sea can leak in.
+	for node in [menu,shop,hud,grounds,terrain,island,stream,finds]:
+		node.hide()
+	grounds.process_mode = Node.PROCESS_MODE_DISABLED
+	flight = Flight.new()
+	add_child(flight)
+	flight.closed.connect(_land)
+	flight.checkpoint.connect(_orbit_save)
+	flight.build(book,prefs,player,sound,hud.is_pad,testing)
+
+
+func _orbit_save() -> void:
+	flight.board.saved = testing or save_game()
+
+
+func _land(to_title: bool) -> void:
+	if not flight:
+		return
+	book.orbit.active = to_title
+	var saved := testing or save_game()
+	if not saved and to_title:
+		flight.board.saved = false
+		return
+	flight.hide()
+	flight.process_mode = Node.PROCESS_MODE_DISABLED
+	flight.queue_free()
+	flight = null
+	sound.orbit(false)
+	grounds.process_mode = Node.PROCESS_MODE_INHERIT
+	for node in [island,terrain,grounds,stream,finds]:
+		node.show()
+	if to_title:
+		title()
+	else:
+		resume()
 
 
 func _visit_park() -> void:
@@ -751,9 +819,15 @@ func _slots() -> void:
 
 func _menu_action(key: String) -> void:
 	match key:
-		"continue","new","resume":
+		"orbit":
+			launch()
+		"continue","new","resume","beach":
 			if not save_blocked:
-				resume()
+				if key=="continue" and book.orbit.active:
+					launch()
+				else:
+					book.orbit.active = false
+					resume()
 			else:
 				menu.open("slots")
 		"title":
