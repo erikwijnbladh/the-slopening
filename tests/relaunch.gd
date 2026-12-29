@@ -74,6 +74,9 @@ func go() -> void:
 	game.purchase(0)
 	var balance := game.book.cash
 	verify(game.storage.read().career.levels[0]==1,"Purchase writes immediately")
+	game.shop.selected = Game.Career.Part.BOOTS
+	game.shop._activate()
+	verify(game.storage.read().career.target==Game.Career.Part.BOOTS,"Track an upgrade on disk")
 	game.resume()
 	game.pause_game()
 	choose("title")
@@ -98,6 +101,7 @@ func go() -> void:
 	await load_slot(1)
 	verify(game.mode==Game.Mode.BEACH and game.book.cash==0 and game.terrain.field.cleared()==0,"Second slot starts fresh")
 	verify(game.prefs.values[0]==music,"Options carry across slots")
+	verify(game.book.target==-1,"Each beach has its own upgrade target")
 	# Skip the sweep animation and close the scene immediately after settlement.
 	var f := game.terrain.field
 	game.book.add_sand(f.scoop(Vector3(0,4,.1),25.3),2)
@@ -118,6 +122,7 @@ func go() -> void:
 	await load_slot(0)
 	verify(game.book.cash==balance and game.book.levels[0]==1 and not game.book.finished,"Recover the earlier shift after finishing another")
 	verify(game.terrain.field.density==first.volume and game.ticket==first.ticket,"Terrain and return destination preserved")
+	verify(game.book.target==Game.Career.Part.BOOTS and game.book.shortfall()==95-balance,"Restore the shopping goal")
 	verify(game.vacuum.mascot.visible and game.vacuum.mascot.current==0,"Restore the clip-on duck for this slot")
 	verify(game.player.position.distance_to(first.position)<.03,"Restore player pose")
 	game.pause_game()

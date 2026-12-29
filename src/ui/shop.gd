@@ -1,6 +1,7 @@
 extends "res://src/ui/drawing.gd"
 
 signal purchase(part: int)
+signal track(part: int)
 signal leave
 signal requested_sweep
 signal requested_trip
@@ -48,6 +49,8 @@ func open(value: int, can_finish := false, ticket := false) -> void:
 		if book.price(i)>0 and book.price(i)<=book.cash:
 			selected = i
 			break
+	if book.target>=0 and book.shortfall()==0:
+		selected = book.target
 	if final_available:
 		selected = NAMES.size()+1
 	visible = true
@@ -145,7 +148,15 @@ func _activate() -> void:
 	elif round_trip() and selected==_trip_index():
 		requested_trip.emit()
 	elif selected>=0 and selected<NAMES.size():
-		purchase.emit(selected)
+		if can_track(selected):
+			track.emit(selected)
+		else:
+			purchase.emit(selected)
+
+
+func can_track(part: int) -> bool:
+	# A double click after a purchase should never pin the next tier.
+	return book.price(part)>book.cash and not (bump>0 and spent==part)
 
 
 func _draw() -> void:
@@ -188,7 +199,9 @@ func _draw() -> void:
 		words("Back to your dig",jump.get_center()+Vector2(key*.55,0),22 if key>55 else 24,INK if active else CREAM,1)
 	elif not final_available:
 		var hint := "Choose a part to buy it"
-		if book.levels[Career.Part.BOOTS]>0:
+		if can_track(selected):
+			hint = "Your bin counts towards the price" if selected==book.target else "Track the price while you dig"
+		elif book.levels[Career.Part.BOOTS]>0:
 			hint = "Hold %s on the beach for a round trip"%("Y" if is_pad else Controls.shortcut("return"))
 		words(hint,Vector2(33,696),21,Color("586b65"))
 	_poster(start+Vector2(WIDTH+GAP+CARD.x*.5,HEIGHT*.5))
@@ -222,6 +235,8 @@ func _poster(center: Vector2) -> void:
 	var heading: String = ("FITTED " if installed else "NEXT ")+Career.PARTS[part].to_upper()
 	if just_fitted:
 		heading = "JUST FITTED"
+	elif part==book.target and not installed:
+		heading = "SAVING FOR" if book.shortfall()>0 else "GOAL REACHED"
 	words(heading,Vector2(23,36),26,TEAL if installed else RED,0,DISPLAY)
 	var step := "%d / %d"%[tier,Career.COSTS[part].size()]
 	words(step if tier else "STOCK",Vector2(CARD.x-24,36),25,INK,2)
@@ -275,9 +290,15 @@ func _item(i: int) -> void:
 	if cost < 0:
 		words("MAX",button.get_center(),24,TEAL,1,DISPLAY)
 	else:
-		var color := GOLD if affordable else Color("dbe4df")
-		box(button,color,9,2,INK if affordable else Color("a6bcb5"))
-		words(Career.dollars(cost),button.get_center(),27,INK if affordable else Color("476677"),1,DISPLAY)
+		var tracked := book.target==i
+		var color := GOLD if affordable else (PALE if tracked else Color("dbe4df"))
+		box(button,color,9,2,INK if affordable else (TEAL if tracked else Color("a6bcb5")))
+		if can_track(i) and (active or tracked):
+			var label := ("Stop tracking" if active else "Tracking") if tracked else "Track price"
+			words(Career.dollars(cost),button.get_center()-Vector2(0,10),22,INK,1,DISPLAY)
+			words(label,button.get_center()+Vector2(0,13),18,TEAL if tracked else INK,1)
+		else:
+			words(Career.dollars(cost),button.get_center(),27,INK if affordable else Color("476677"),1,DISPLAY)
 
 
 func _icon(i: int, p: Vector2) -> void:

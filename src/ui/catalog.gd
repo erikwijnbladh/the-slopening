@@ -34,6 +34,10 @@ const COPY := [
 ]
 
 
+static func wanted(book: Career) -> String:
+	return PRODUCTS[book.target][book.levels[book.target]+1] if book.target>=0 else ""
+
+
 static func region(part: int, tier: int) -> Rect2i:
 	var index := tier
 	for i in part:

@@ -128,6 +128,7 @@ func _ready() -> void:
 	shop.visible = false
 	shop.leave.connect(resume)
 	shop.purchase.connect(purchase)
+	shop.track.connect(_track_purchase)
 	shop.moved.connect(func(): sound.play("switch",.115,1.52))
 	shop.requested_sweep.connect(confirm_finish)
 	shop.requested_trip.connect(back_to_dig)
@@ -284,6 +285,7 @@ func _physics_process(dt: float) -> void:
 	charge = minf(1.0,charge+dt/book.recharge())
 	cooldown = maxf(0.0,cooldown-dt)
 	pickup_cooldown = maxf(0.0,pickup_cooldown-dt)
+	var saving := book.shortfall()>0
 	var previously_full := book.fullness()>=1.0
 	aim_and_cut(firing, surge)
 	for ball in balls:
@@ -294,6 +296,8 @@ func _physics_process(dt: float) -> void:
 				held_ball = null
 		else:
 			ball.tick(dt,player)
+	if saving and book.shortfall()==0:
+		sound.play("bonus",.4,1.15)
 	if not previously_full and book.fullness()>=1.0:
 		sound.play("clack",.47,.85)
 		sound.play("bell",.32,1.15,.09)
@@ -437,6 +441,18 @@ func enter_shop() -> void:
 	last_sale = book.sell()
 	sound.sale(last_sale)
 	shop.open(last_sale,terrain.field.cleared()>=Career.FINAL_AT,not ticket.is_empty())
+	save_game()
+
+
+func _track_purchase(part: int) -> void:
+	if mode!=Mode.SHOP or book.price(part)<=book.cash:
+		return
+	book.target = part if book.target!=part else -1
+	var text := "Tracking off"
+	if book.target>=0:
+		text = "Saving for %s   ·   %s to go"%[Shop.Catalog.wanted(book),Career.dollars(book.shortfall())]
+	shop.feedback(text,-1)
+	sound.play("clack",.38,1.18 if book.target>=0 else .87)
 	save_game()
 
 
@@ -608,6 +624,7 @@ func _settle() -> void:
 	resort.after_cut(Vector3.ZERO,90.0)
 	last_sale = book.sell()
 	book.finished = true
+	book.target = -1
 	ticket.clear()
 	sound.sale(last_sale)
 	sound.play("bell",.53,1.04,.43)

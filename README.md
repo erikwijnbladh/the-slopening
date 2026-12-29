@@ -33,6 +33,8 @@ The island guide shows how much sand is left and lets you pin targets. Clear **9
 
 Under **Options** or **How to play**, choose **Rebind keys**. Select a row and press a key. Keys already in use swap where possible. You can add keyboard shortcuts for vacuuming and power surges while keeping the mouse buttons. Press **Backspace** to clear an optional shortcut or **Esc** to cancel a change.
 
+If an upgrade costs too much, choose **Track price** on its row. The meter under your cash counts the sand and finds in your bin. The shop highlights that upgrade when you can afford it. Select the same grey price again to stop tracking.
+
 Buy the first pair of beach boots and **hold R** to travel to the shack. After selling, tap **R** in the shop to return to the exact spot and angle you left. Walking to the shop still works as usual.
 
 On the guide's **Souvenirs** page, select any item you’ve found and choose **Clip to vacuum**. The miniature rides along on a spring, even when you change tools. Select it again to take it off.

@@ -29,6 +29,7 @@ func check_product(shop: Shop, part: int, tier: int) -> void:
 	verify(not name.is_empty() and not copy.is_empty(),name+" has a description")
 	verify(shop.measure(name.to_upper(),44,Shop.DISPLAY)<=Shop.CARD.x-32,name+" title fits")
 	verify(shop.measure(copy,24)<=Shop.CARD.x-32,name+" caption fits")
+	verify(shop.measure(name,23)+shop.measure("Ready at shack",22)<296,name+" fits under the cash counter")
 	verify(Rect2i(Vector2i.ZERO,Shop.SHEET.get_size()).encloses(tile),name+" inside sheet")
 	var stats := Catalog.stats(shop.book,part,tier)
 	verify(stats.size()==4,name+" has two labeled stats")
@@ -53,12 +54,31 @@ func go() -> void:
 	accept.action = "ui_accept"
 	accept.pressed = true
 	shop.handle(accept)
-	verify(book.levels[0]==0 and shop.message=="Earn $15 more","Shortfall for selected part")
+	verify(book.levels[0]==0 and book.target==0 and book.shortfall()==15,"Track an unaffordable part")
+	shop.handle(accept)
+	verify(book.target==-1,"Select again to stop tracking")
+	shop.handle(accept)
 	var next := InputEventAction.new()
 	next.action = "ui_down"
 	next.pressed = true
 	shop.handle(next)
 	verify(shop.preview()==Vector2i(1,1) and shop.message.is_empty(),"Moving clears a stale shortfall")
+	shop.handle(accept)
+	verify(book.target==1 and Catalog.wanted(book)=="The Pail","Switch to another tracked upgrade")
+	book.cash = 2
+	book.bonus = 9
+	verify(book.shortfall()==1,"Include cash and unsold finds")
+	var saved := book.to_dict()
+	var loaded := Career.new()
+	verify(loaded.load_dict(saved) and loaded.target==1,"Remember the target between trips")
+	saved.target = Career.PARTS.size()
+	verify(not loaded.load_dict(saved),"Reject out-of-range target")
+	saved.erase("target")
+	verify(loaded.load_dict(saved) and loaded.target==-1,"Older beaches have no target")
+	game.resume()
+	book.bonus += 6
+	game.enter_shop()
+	verify(book.shortfall()==0 and shop.selected==1,"Highlight the tracked bin even with nozzle money")
 	for part in Career.PARTS.size():
 		var count: int = Career.COSTS[part].size()
 		for tier in range(1,count+1):
@@ -80,6 +100,12 @@ func go() -> void:
 				shop.handle(accept)
 			verify(book.cash==0 and book.levels[part]==tier,"Purchased "+str(item))
 			verify(shop.preview()==item and shop.spent==part and shop.bump>0,"Just fitted "+str(item))
+			if tier==1 and part==0:
+				verify(book.target==1 and book.shortfall()==12,"Buying a different part keeps the goal")
+			if tier==1 and part==1:
+				verify(book.target==-1,"Buying the goal stops tracking")
+				shop.handle(accept)
+				verify(book.target==-1,"Double click cannot track the next tier by accident")
 			verify(Catalog.stats(book,part,book.levels[part])==before,"Stats match after fitting")
 			shop._process(Shop.BUMP_TIME+.01)
 			verify(shop.preview()==Vector2i(part,mini(tier+1,count)),"Next preview after fitting "+str(item))

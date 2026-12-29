@@ -33,6 +33,7 @@ var sold := 0
 var sales := 0
 var finds := {}
 var mascot := -1
+var target := -1
 var records: Array[int] = [0,0,0]
 var stamps := {}
 var elapsed := 0.0
@@ -103,6 +104,8 @@ func buy(part: int) -> bool:
 	if finished or cost < 0 or cash < cost:
 		return false
 	cash -= cost
+	if target==part:
+		target = -1
 	levels[part] += 1
 	return true
 
@@ -128,6 +131,10 @@ func add_sand(units: int, depth: float) -> void:
 
 func appraise() -> int:
 	return bonus + (maxi(1, roundi(sand_value)) if sand_units > 0 else 0)
+
+
+func shortfall() -> int:
+	return maxi(0,price(target)-cash-appraise()) if target>=0 else 0
 
 
 func sell() -> int:
@@ -166,7 +173,8 @@ func to_dict() -> Dictionary:
 	return {
 		"levels": levels.duplicate(), "cash": cash, "sand_units": sand_units,
 		"sand_value": sand_value, "bonus": bonus, "sales": sales, "sold": sold,
-		"finds": finds.duplicate(), "mascot": mascot, "records": records.duplicate(), "stamps": stamps.duplicate(), "elapsed": elapsed,
+		"finds": finds.duplicate(), "mascot": mascot, "target": target,
+		"records": records.duplicate(), "stamps": stamps.duplicate(), "elapsed": elapsed,
 		"finished": finished, "pool_shot": pool_shot, "best_load": best_load, "bursts": bursts
 	}
 
@@ -192,6 +200,11 @@ func load_dict(data: Dictionary) -> bool:
 		for id in data[key]:
 			if typeof(id) != TYPE_INT or typeof(data[key][id]) != TYPE_BOOL:
 				return false
+	var goal = data.get("target",-1)
+	if typeof(goal)!=TYPE_INT or goal < -1 or goal>=PARTS.size():
+		return false
+	if goal>=0 and (data.finished or ranks[goal]>=COSTS[goal].size()):
+		return false
 	var fitted = data.get("mascot",-1)
 	if typeof(fitted)!=TYPE_INT or fitted < -1 or fitted>=SOUVENIRS or (fitted>=0 and not data.finds.has(fitted)):
 		return false
@@ -205,5 +218,5 @@ func load_dict(data: Dictionary) -> bool:
 	records.assign(scores)
 	for key in to_dict():
 		if key not in ["levels","records"]:
-			set(key, data.get(key,-1 if key=="mascot" else false))
+			set(key, data.get(key,-1 if key in ["mascot","target"] else false))
 	return true

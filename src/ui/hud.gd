@@ -1,6 +1,7 @@
 extends "res://src/ui/drawing.gd"
 
 const Career := preload("res://src/play/career.gd")
+const Catalog := preload("res://src/ui/catalog.gd")
 const Places := preload("res://src/world/locations.gd")
 const Finds := preload("res://src/world/finds.gd")
 const STAMPS := preload("res://assets/souvenirs.png")
@@ -96,6 +97,8 @@ func _draw() -> void:
 	words("BEACH CLEAR",Vector2(size.x-34,70),18,PAPER,2,TEXT,5)
 	if not book.finished:
 		_bin()
+		if book.target>=0:
+			_shopping_goal()
 	if lifetime>0:
 		var reveal := clampf(lifetime*6.0,0.0,1.0)
 		var pos := Vector2(c.x,74.0-16.0*(1.0-reveal))
@@ -184,6 +187,20 @@ func _site(x: float) -> void:
 	box(track,SHADOW,5)
 	var portion := maxf(3,328*site_progress)
 	box(Rect2(track.position+Vector2(2,2),Vector2(portion,8)),PALE,4)
+
+
+func _shopping_goal() -> void:
+	var p := Vector2(33,96)
+	var price := book.price(book.target)
+	var need := book.shortfall()
+	var label := "%s to go"%Career.dollars(need) if need else "Ready at shack"
+	var amount := 1.0-float(need)/price
+	var tint := PALE if need==0 else GOLD
+	words(Catalog.wanted(book),p,23,PAPER,0,TEXT,5)
+	words(label,p+Vector2(305,0),22,tint,2,TEXT,5)
+	box(Rect2(p+Vector2(-1,18),Vector2(308,13)),SHADOW,5)
+	if amount>0.0:
+		box(Rect2(p+Vector2(1,20),Vector2(maxf(3.0,amount*304),9)),tint,3)
 
 
 func _bin() -> void:
