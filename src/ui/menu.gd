@@ -254,23 +254,7 @@ func _button(r: Rect2, s: String, on: bool, caution := false) -> void:
 func _title() -> void:
 	draw_texture_rect(_shade,Rect2(Vector2.ZERO,size),false)
 	draw_set_transform(_title_pos()+Vector2(-20,1),deg_to_rad(-6.0))
-	# Beach hut lettering, with a dimensional painted edge and a little sun.
-	var sun := Vector2(368,73)
-	for i in 12:
-		var d := Vector2.from_angle(i*TAU/12)
-		draw_line(sun+d*74,sun+d*94,INK,15,true)
-		draw_line(sun+d*74,sun+d*94,GOLD,8,true)
-	draw_circle(sun,68,INK,true,-1,true)
-	draw_circle(sun,61,GOLD,true,-1,true)
-	draw_circle(sun,48,Color("ffab30"),true,-1,true)
-	draw_rect(Rect2(7,15,113,51),RED)
-	words("THIS",Vector2(65,39),43,CREAM,1,DISPLAY,6,INK)
-	for j in 2:
-		var text := "BEACH" if j==0 else "SUCKS"
-		var pos := Vector2(0,125+j*126)
-		words(text,pos+Vector2(4,12),149,RED,0,DISPLAY,22,INK)
-		words(text,pos+Vector2(1,7),149,RED,0,DISPLAY,12,INK)
-		words(text,pos,149,CREAM if j==0 else GOLD,0,DISPLAY,10,INK)
+	logo()
 	draw_set_transform(Vector2.ZERO)
 	for i in rows.size():
 		var key := rows[i]
