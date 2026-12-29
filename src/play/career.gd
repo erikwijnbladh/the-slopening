@@ -20,6 +20,8 @@ const CADENCE := [0.38, 0.32, 0.27, 0.23, 0.19, 0.155]
 const BOOTS := ["Flip-flops", "Springs", "Air jump", "Thrusters", "Free flight"]
 const SURGE := [0.0, 1.68, 2.02, 2.45, 3.0]
 const FINAL_AT := 0.96
+const SAND_NAMES := ["Dry sand","Amber sand","Red sand","Black sand"]
+const RATES := [10.0,13.0,18.0,26.0]
 
 var levels: Array[int] = [0,0,0,0,0]
 var cash := 0
@@ -97,8 +99,12 @@ func buy(part: int) -> bool:
 	return true
 
 
+static func grade(depth: float) -> int:
+	return 0 if depth < .75 else (1 if depth < 3.0 else (2 if depth < 7.0 else 3))
+
+
 func add_sand(units: int, depth: float) -> void:
-	var rate := 10.0 if depth < 0.75 else (13.0 if depth < 3.0 else (18.0 if depth < 7.0 else 26.0))
+	var rate: float = RATES[grade(depth)]
 	sand_units += units
 	sand_value += units * Sand.PER_UNIT * rate
 

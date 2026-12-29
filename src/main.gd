@@ -91,6 +91,7 @@ func _ready() -> void:
 	add_child(resort)
 	resort.build(book,terrain.field)
 	resort.uncovered.connect(_on_open)
+	resort.digging.connect(hud.local_progress)
 	add_child(sound)
 	add_child(player)
 	player.stepped.connect(_step)
@@ -303,6 +304,7 @@ func aim_and_cut(pressed: bool, big: bool) -> int:
 			charge = 0.0
 			book.bursts += 1
 		book.add_sand(amount,depth)
+		hud.set_grade(Career.grade(depth))
 		finds.sweep(center,radius)
 		if not terrain.field.fallen.is_empty():
 			finds.collapsed()
@@ -532,15 +534,17 @@ func _show_receipt() -> void:
 func _on_find(kind: int, value: int) -> void:
 	sound.pickup(kind)
 	var rare := kind < Finds.SPECIAL_COUNT
-	hud.pickup("%s   +%s" % [Finds.NAMES[kind],Career.dollars(value)],rare or kind==18)
+	if rare:
+		hud.souvenir(kind,finds.count_special())
+	else:
+		hud.pickup("%s   +%s" % [Finds.NAMES[kind],Career.dollars(value)],kind==18)
 	if book.finished:
 		save_game()
-	if rare:
-		hud.alert("Souvenir  %d / %d    ·    %s   Island guide" % [finds.count_special(),Finds.SPECIAL_COUNT,"View" if hud.is_pad else "Tab"],3.2)
 
 
 func _on_open(index: int, value: int) -> void:
 	sound.play("bell",.57)
+	hud.site_lifetime = 0
 	hud.alert("%s uncovered   ·   +%s" % [Places.NAMES[index],Career.dollars(value)],4.4)
 
 

@@ -2,6 +2,7 @@ extends Node3D
 ## Six places on a single beach. A sampling volume around each site recognises
 ## progress in any order, including routes dug from below the original dune.
 signal uncovered(index: int, amount: int)
+signal digging(index: int, progress: float)
 
 const Art := preload("res://src/world/art.gd")
 const Places := preload("res://src/world/locations.gd")
@@ -71,7 +72,10 @@ func _check(i: int,reward: bool) -> void:
 		if field.value_at(p)>=128:
 			buried += 1
 	var ratio := 1.0-float(buried)/maxi(1,anchors[i].size())
+	var last := progress[i]
 	progress[i] = clampf(ratio/OPEN_AT,0.0,1.0)
+	if reward and progress[i]>last and ratio<OPEN_AT:
+		digging.emit(i,progress[i])
 	if ratio>=OPEN_AT and reward:
 		book.stamps[i] = true
 		book.bonus += Places.AWARDS[i]

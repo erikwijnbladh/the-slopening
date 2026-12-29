@@ -1,6 +1,7 @@
 extends MultiMeshInstance3D
 ## Swirling grains follow a curved path from the ACTUAL impact to the moving
 ## mouth of the tool. They keep travelling for a beat after the trigger lifts.
+const Career := preload("res://src/play/career.gd")
 const LIMIT := 560
 const SANDS := [Color("efc77a"),Color("e99c57"),Color("d87c4b"),Color("915043")]
 var rng := RandomNumberGenerator.new()
@@ -45,7 +46,7 @@ func _ready() -> void:
 
 func burst(center: Vector3, normal: Vector3, radius: float, depth: float, big: bool) -> void:
 	var count := mini(LIMIT-grains.size(),int(52+radius*45) if not big else 340)
-	var base: Color = SANDS[0 if depth<0.7 else (1 if depth<3 else (2 if depth<7 else 3))]
+	var base: Color = SANDS[Career.grade(depth)]
 	var right := normal.cross(Vector3.UP if absf(normal.y)<0.89 else Vector3.FORWARD).normalized()
 	for i in count:
 		var chip := Chip.new()

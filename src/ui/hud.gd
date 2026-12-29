@@ -1,6 +1,11 @@
 extends "res://src/ui/drawing.gd"
 
 const Career := preload("res://src/play/career.gd")
+const Places := preload("res://src/world/locations.gd")
+const Finds := preload("res://src/world/finds.gd")
+const STAMPS := preload("res://assets/souvenirs.png")
+const GRADE_COLORS := [Color("ffde89"),Color("ff9744"),Color("cd5634"),Color("563950")]
+
 var book: Career
 var progress := 0.0
 var is_pad := false
@@ -23,6 +28,31 @@ var notice := ""
 var lifetime := 0.0
 var tip_time := 0.0
 var pickups := []
+var sand_grade := 0
+var grade_time := 0.0
+var site := 0
+var site_lifetime := 0.0
+var site_progress := 0.0
+var stamp := -1
+var souvenir_time := 0.0
+var souvenir_count := 0
+
+
+func set_grade(value: int) -> void:
+	sand_grade = value
+	grade_time = 1.55
+
+
+func souvenir(kind: int, count: int) -> void:
+	stamp = kind
+	souvenir_time = 3.4
+	souvenir_count = count
+
+
+func local_progress(index: int, ratio: float) -> void:
+	site = index
+	site_progress = ratio
+	site_lifetime = 4.5
 
 
 func alert(message: String, seconds := 2.4) -> void:
@@ -38,6 +68,10 @@ func pickup(message: String, special := false) -> void:
 
 func tick(dt: float) -> void:
 	lifetime = maxf(lifetime-dt,0.0)
+	grade_time = maxf(0,grade_time-dt)
+	site_lifetime = maxf(0,site_lifetime-dt)
+	if lifetime<=0:
+		souvenir_time = maxf(0,souvenir_time-dt)
 	tip_time += dt
 	flash = maxf(flash-dt*3.0,0)
 	fill = lerpf(fill,book.fullness(),1.0-exp(-dt*13))
@@ -64,6 +98,10 @@ func _draw() -> void:
 		var reveal := clampf(lifetime*6.0,0.0,1.0)
 		var pos := Vector2(c.x,74.0-16.0*(1.0-reveal))
 		words(notice,pos,28,Color(PAPER,reveal),1,TEXT,6,Color(SHADOW,reveal*.83))
+	elif souvenir_time>0:
+		_stamp(c.x)
+	elif site_lifetime>0 and waypoint!=site:
+		_site(c.x)
 	for i in pickups.size():
 		var p: Array = pickups[i]
 		var a := clampf(p[1]*3.6,0.0,1.0)
@@ -109,9 +147,35 @@ func _draw() -> void:
 	elif focus == "stone" and active:
 		_prompt("", "Aim at sand")
 	elif book.sales == 0 and tip_time < 62:
-		words("Fill the bin, then sell at the shack",Vector2(c.x,size.y-64),25,PAPER,1,TEXT,5)
+		var first := "Fill the bin, then sell at the shack"
+		if book.appraise()>=book.price(Career.Part.NOZZLE):
+			first = "Wider nozzle affordable   ·   Hold %s for the shack"%("Y" if is_pad else "R")
+		words(first,Vector2(c.x,size.y-64),25,PAPER,1,TEXT,5)
 	elif book.levels[4]>0 and book.bursts==0:
 		words(("LT" if is_pad else "RMB")+"   Power surge",Vector2(c.x,size.y-64),24,PAPER,1,TEXT,5)
+
+
+func _stamp(x: float) -> void:
+	var slide := smoothstep(0.0,.22,minf(souvenir_time,3.4-souvenir_time))
+	var p := Vector2(x-196,24-14*(1.0-slide)).round()
+	box(Rect2(p+Vector2(2,5),Vector2(392,91)),SHADOW,14)
+	box(Rect2(p,Vector2(392,91)),CREAM,14,4)
+	var source := Rect2(stamp%4*192,stamp/4*192,192,192)
+	draw_texture_rect_region(STAMPS,Rect2(p+Vector2(7,7),Vector2(76,76)),source)
+	words(Finds.NAMES[stamp],p+Vector2(94,28),26,INK)
+	words("+"+Career.dollars(Finds.VALUES[stamp]),p+Vector2(369,28),23,TEAL,2)
+	words("Souvenir %d / 12    ·    %s  Guide"%[souvenir_count,"View" if is_pad else "Tab"],p+Vector2(94,61),21,TEAL)
+
+
+func _site(x: float) -> void:
+	var base := Vector2(x-166,33)
+	var pos := base+Vector2(0,17)
+	words(Places.NAMES[site],pos,25,PAPER,0,TEXT,5)
+	words("%d%%  ·  +%s"%[floori(site_progress*100),Career.dollars(Places.AWARDS[site])],pos+Vector2(332,0),23,GOLD,2,TEXT,5,INK)
+	var track := Rect2(base+Vector2(0,41),Vector2(332,12))
+	box(track,SHADOW,5)
+	var portion := maxf(3,328*site_progress)
+	box(Rect2(track.position+Vector2(2,2),Vector2(portion,8)),PALE,4)
 
 
 func _bin() -> void:
@@ -129,6 +193,12 @@ func _bin() -> void:
 		box(Rect2(a+Vector2(64,-5),Vector2(166,12)),SHADOW,4)
 		if surge>0.02:
 			box(Rect2(a+Vector2(66,-3),Vector2(162*surge,8)),PALE,3)
+	if grade_time>0 and book.fullness()<1.0:
+		var chip := p-Vector2(0,121 if book.levels[4]>0 else 81)
+		var label := "%s   ·   $%d/m³"%[Career.SAND_NAMES[sand_grade],Career.RATES[sand_grade]]
+		draw_circle(chip+Vector2(11,0),12,INK,true,-1,true)
+		draw_circle(chip+Vector2(11,0),9,GRADE_COLORS[sand_grade],true,-1,true)
+		words(label,chip+Vector2(31,-1),22,PAPER,0,TEXT,5)
 	if thrust < 0.99:
 		var a := Vector2(size.x*.5-76,size.y-103)
 		box(Rect2(a,Vector2(152,11)),SHADOW,4)
