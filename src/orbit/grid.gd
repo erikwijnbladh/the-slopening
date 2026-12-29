@@ -12,6 +12,7 @@ const PHI := 1.618033988749895
 
 var axes := PackedVector3Array()
 var corners := PackedVector3Array()
+var links: Array[Vector3i] = []
 var cells: Array[PackedInt32Array] = []
 var adjacent: Array[PackedInt32Array] = []
 var land := PackedByteArray()
@@ -61,6 +62,7 @@ func _face(a: int, b: int, c: int, steps: int) -> void:
 		_face(ab,bc,ca,steps-1)
 		return
 	var i := corners.size()
+	links.append(Vector3i(a,b,c))
 	corners.push_back((axes[a]+axes[b]+axes[c]).normalized())
 	cells[a].push_back(i)
 	cells[b].push_back(i)
@@ -148,6 +150,7 @@ func geometry() -> ArrayMesh:
 	var axes_out := PackedVector3Array()
 	var pixels := PackedVector2Array()
 	var profile := PackedVector2Array()
+	var heights := PackedColorArray()
 	var tris := PackedInt32Array()
 	var peaks := PackedFloat32Array()
 	for point in corners:
@@ -161,11 +164,16 @@ func geometry() -> ArrayMesh:
 		var loc := texel(i)
 		for j in n:
 			var v := boundary[j]
-			for level in [1,0]:
+			# Pack the other two columns meeting this corner. The shader
+			# collapses each skirt to the lowest adjoining cap.
+			var tri := links[v]
+			var other := Vector2(tri.x if tri.x!=i else tri.z,tri.y if tri.y!=i else tri.z)
+			for level in [1,-1]:
 				points.push_back(corners[v])
 				axes_out.push_back(axes[i])
 				pixels.push_back(loc)
-				profile.push_back(Vector2(level,peaks[v]))
+				profile.push_back(Vector2(level*(other.x+1.0),other.y))
+				heights.push_back(Color(peaks[v]*12.0,0,0))
 			var a := first+j*2
 			var b := first+((j+1)%n)*2
 			if j>0 and j<n-1:
@@ -182,6 +190,7 @@ func geometry() -> ArrayMesh:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = axes_out
+	arrays[Mesh.ARRAY_COLOR] = heights
 	arrays[Mesh.ARRAY_TEX_UV] = pixels
 	arrays[Mesh.ARRAY_TEX_UV2] = profile
 	arrays[Mesh.ARRAY_INDEX] = tris

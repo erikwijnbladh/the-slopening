@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform bool hand = true;
 uniform float daylight = 1.0;
 uniform float running = 0.0;
 uniform vec3 paint_override = vec3(0.0);
@@ -13,7 +14,7 @@ void vertex() {
 	local = VERTEX;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	POSITION.z = mix(POSITION.z, POSITION.w, 0.991);
+	if (hand) POSITION.z = mix(POSITION.z, POSITION.w, 0.991);
 }
 void fragment() {
 	vec3 base = COLOR.rgb;
