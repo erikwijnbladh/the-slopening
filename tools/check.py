@@ -13,6 +13,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 # A marker is required even if Godot hits the frame limit with a zero exit.
 CASES = {
+    "grid": "Globe topology verified",
     "terrain": "Terrain checks passed",
     "chunks": "Camera sees through a retired chunk immediately",
     "settling": "whole shelf collected exactly once",
