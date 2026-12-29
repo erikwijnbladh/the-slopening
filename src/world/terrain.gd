@@ -45,11 +45,17 @@ func flush() -> void:
 func finish() -> int:
 	flush()
 	for chunk in chunks.values():
-		chunk.hide()
-		chunk.collision_layer = 0
-		chunk.queue_free()
+		_retire(chunk)
 	chunks.clear()
 	return field.clear_remaining()
+
+
+func _retire(chunk: StaticBody3D) -> void:
+	# queue_free runs at frame end. Neither the renderer nor another
+	# physics step should see the old wall in the meantime.
+	chunk.hide()
+	chunk.collision_layer = 0
+	chunk.queue_free()
 
 
 func _exit_tree() -> void:
@@ -78,7 +84,7 @@ func _commit() -> void:
 		var data := _outputs[i]
 		if data.is_empty():
 			if chunks.has(key):
-				chunks[key].queue_free()
+				_retire(chunks[key])
 				chunks.erase(key)
 			continue
 		if not chunks.has(key):
