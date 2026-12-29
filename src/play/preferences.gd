@@ -111,6 +111,7 @@ func apply(game, graphics := true, window := true) -> void:
 	if graphics:
 		var quality := values[8]
 		var viewport: Viewport = game.get_viewport()
+		viewport.mesh_lod_threshold = [1.65,1.0,.8][quality]
 		viewport.msaa_3d = [Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
 		game.island.sun.directional_shadow_mode = [
 			DirectionalLight3D.SHADOW_ORTHOGONAL,

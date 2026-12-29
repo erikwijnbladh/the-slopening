@@ -82,11 +82,28 @@ func _make_bed() -> void:
 
 func _make_water() -> void:
 	var sea := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(560,560)
-	plane.subdivide_depth = 180
-	plane.subdivide_width = 180
-	sea.mesh = plane
+	# Put vertices in the breaking waves near the player. A handful of
+	# much wider rings reach the horizon. The bed covers the inner edge.
+	const SEG := 192
+	const RADII := [26,28,29,29.5,30,30.5,31,31.5,32,32.5,33,33.5,34,34.5,
+		35,35.5,36,37,38,40,43,47,52,59,68,81,98,120,150,192,250,345]
+	var vertices := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for ring in RADII.size():
+		for i in SEG:
+			var a := i*TAU/SEG
+			vertices.append(Vector3(cos(a),0,sin(a))*RADII[ring])
+			if ring:
+				var p := ring*SEG+i
+				var next := ring*SEG+(i+1)%SEG
+				indices.append_array(PackedInt32Array([p-SEG,p,next,p-SEG,next,next-SEG]))
+	var buffers := []
+	buffers.resize(Mesh.ARRAY_MAX)
+	buffers[Mesh.ARRAY_VERTEX] = vertices
+	buffers[Mesh.ARRAY_INDEX] = indices
+	var ocean := ArrayMesh.new()
+	ocean.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,buffers)
+	sea.mesh = ocean
 	sea.position.y = -0.446
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://assets/shaders/ocean.gdshader")

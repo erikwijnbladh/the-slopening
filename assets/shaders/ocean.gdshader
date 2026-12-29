@@ -12,13 +12,6 @@ varying vec3 world;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float r = length(world.xz);
-	// Round the outside of the mesh into a continuous horizon.
-	if(r>190.0) {
-		vec2 radial = normalize(world.xz);
-		float edge = 280.0 / max(abs(radial.x),abs(radial.y));
-		VERTEX.xz = radial * mix(190.0,345.0,(r-190.0)/(edge-190.0));
-		world.xz = VERTEX.xz;
-	}
 	float swell = sin(r * 2.05 + TIME * 1.1) * 0.065 + sin(world.x * 2.8 + TIME * 1.71) * 0.019;
 	VERTEX.y += swell;
 }

@@ -43,6 +43,7 @@ func _ready() -> void:
 			continue
 		var palm := Art.add(self,"palm",at,p[2],p[3])
 		palm.material_override = wind
+		palm.lod_bias = .34
 		var shape := CollisionShape3D.new()
 		var cylinder := CapsuleShape3D.new()
 		cylinder.radius = 0.19*p[3]
@@ -94,6 +95,7 @@ func _ready() -> void:
 func _shrub(x: float, z: float, s: float) -> void:
 	var bush := Art.add(self,"hibiscus",Vector3(x,-.02,z),x*46,s)
 	bush.material_override = short_wind
+	bush.lod_bias = .43
 
 
 func _process(dt: float) -> void:
