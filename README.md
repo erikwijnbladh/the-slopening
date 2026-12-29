@@ -1,0 +1,50 @@
+# This Beach Sucks
+
+You have a pocket vacuum. Someone has buried an entire holiday resort in sand. Fortunately the little shack by the water will pay for every scoop.
+
+![Starting on the beach with the Crumb Catcher](docs/first-look.png)
+
+## Play the development build
+
+Open [project.godot](project.godot) in **Godot 4.7.2 Standard**, let it import the assets, and press **F5**. The project uses the Compatibility renderer. The models, sound and typefaces are included.
+
+1. Pick **Start vacuuming**. Hold the left mouse button and slowly sweep the dune in front of you. Try digging toward the ice cream cone.
+2. Walk up to the striped cash shack or hold **R** to return. Press **E** to sell your haul.
+3. Pick an upgrade. A wider nozzle makes a visibly larger hole. A bigger bin buys you more time between trips.
+4. Head back to the same spot. Look for deeper, more valuable sand, lost souvenirs and six buried landmarks. Try tunnelling under an overhang.
+
+| Action | Keyboard and mouse | Controller |
+| --- | --- | --- |
+| Move and look | WASD and mouse | Left and right sticks |
+| Vacuum | Left mouse | RT |
+| Power surge after unlocking | Right mouse | LT |
+| Jump, double jump or thrust | Space | A |
+| Sprint | Shift | Press left stick |
+| Crouch | Ctrl | B |
+| Sell and upgrade | E | X |
+| Return to the shack | Hold R | Hold Y |
+| Flashlight | F | D-pad up |
+| Pause | Esc | Menu |
+| Fullscreen | F11 | Options |
+
+The game autosaves to the selected slot. Each of the three slots keeps its own terrain, upgrades, finds and position. A previous save is kept as a backup. Options include a toggle for the vacuum, reduced camera motion, vertical look inversion, view angle, graphics quality and separate volume controls.
+
+## Development
+
+Run from the root of the checkout with Godot on your PATH.
+
+```sh
+godot --headless --import
+godot --headless -s tests/terrain.gd
+godot --headless -s tests/settling.gd
+godot --headless --fixed-fps 60 -s tests/first_trip.gd
+godot --headless --fixed-fps 60 -s tests/pages.gd
+godot --headless -s tests/economy.gd -- 0
+```
+
+The first trip test moves the player on the generated terrain, fills a bin, makes a purchase, reloads the field and tests backup recovery. The economy test runs a simulated sweep. Pass `0`, `1` or `2` to compare shopping strategies. Its estimates are for tuning. Actual play time depends on how you explore.
+
+- [Sand](src/world/sand.gd) stores a 3D density field and detects cave-ins. [Terrain](src/world/terrain.gd) rebuilds the changed chunks and their collision shapes.
+- [Career](src/play/career.gd) contains the prices, volumes, upgrade curves and earnings.
+- [Art tools](tools/art) rebuild the included models using Blender 4.3.2. Run `blender -b -t 4 --factory-startup --python-exit-code 1 -P tools/art/build.py` from the checkout. This overwrites the generated models.
+- The [licenses](licenses) directory contains Godot and font notices. Music and sound effects were made with OpenAI Sound. The art tools generate the original models for this game.
