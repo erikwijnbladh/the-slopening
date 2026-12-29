@@ -1,0 +1,110 @@
+## Keyboard, stick and pointer navigation, preference persistence, file rollover.
+## All writes use isolated, disposable file names.
+extends SceneTree
+
+const Game := preload("res://src/main.gd")
+const Prefs := preload("res://src/play/preferences.gd")
+const Storage := preload("res://src/play/storage.gd")
+
+var game
+var failed := 0
+
+
+func _initialize() -> void:
+	call_deferred("go")
+
+
+func verify(ok: bool, label: String) -> void:
+	if not ok:
+		push_error(label)
+		failed += 1
+
+
+func key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.keycode = code
+	event.pressed = true
+	game._input(event)
+	event.pressed = false
+	game._input(event)
+
+
+func click(name: String) -> void:
+	var e := InputEventMouseButton.new()
+	e.pressed = true
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.position = game.menu._rect(name).get_center()
+	game._input(e)
+	e.pressed = false
+	game._input(e)
+
+
+func go() -> void:
+	game = Game.new()
+	game.testing = true
+	root.add_child(game)
+	await process_frame
+	game.title()
+	var menu = game.menu
+	verify(menu.page=="title" and game.title_cam.current,"Title camera")
+	key(KEY_DOWN)
+	key(KEY_ENTER)
+	verify(menu.page=="slots" and menu.rows.size()==4,"Three empty slots + Back")
+	key(KEY_ESCAPE)
+	click("options")
+	verify(menu.page=="options","Open options with mouse")
+	var before: int = game.prefs.values[0]
+	key(KEY_LEFT)
+	verify(game.prefs.values[0]==before-1,"Keyboard changes music")
+	click("5")
+	verify(game.prefs.values[5]==1,"Pointer changes toggle setting")
+	var move := InputEventJoypadMotion.new()
+	move.axis = JOY_AXIS_LEFT_Y
+	move.axis_value = .85
+	for i in 12:
+		game._input(move)
+	verify(menu.selection==6,"One gamepad tilt moves only one row")
+	move.axis_value = 0
+	game._input(move)
+	move.axis_value = .97
+	game._input(move)
+	verify(menu.selection==7,"Releasing and tilting again moves another row")
+	var file := "user://pages-test-%d"%Time.get_ticks_usec()
+	var prefs := Prefs.new()
+	prefs.path = file+".cfg"
+	prefs.slot = 2
+	for i in prefs.values.size():
+		prefs.adjust(i,1)
+	prefs.write()
+	var loaded := Prefs.new()
+	loaded.path = prefs.path
+	loaded.read()
+	verify(loaded.slot==prefs.slot and loaded.values==prefs.values,"Save all settings, including names with spaces")
+	DirAccess.remove_absolute(prefs.path)
+	click("restore")
+	verify(game.prefs.values==Prefs.DEFAULTS,"Options restore")
+	click("back")
+	click("new")
+	verify(game.mode==Game.Mode.BEACH and game.player.camera.current,"Enter first person")
+	key(KEY_ESCAPE)
+	verify(menu.page=="pause","Pause with Escape")
+	click("return")
+	verify(game.mode==Game.Mode.BEACH and game.post.nearby(game.player.position),"Emergency return")
+	key(KEY_E)
+	verify(game.mode==Game.Mode.SHOP,"Keyboard opens shop")
+	key(KEY_ESCAPE)
+	key(KEY_ESCAPE)
+	click("title")
+	verify(game.mode==Game.Mode.MENU and game.menu.page=="title","Pause to title")
+	var store := Storage.new(file+".sav")
+	for i in 4:
+		game.book.cash = i
+		verify(store.write(game.book,game.terrain.field,Vector3.ZERO,0.0,0.0),"Write to unique file")
+		verify(store.read().career.cash==i,"Most recent save loaded")
+	verify(store.retire() and not store.exists(),"Retire both files")
+	verify(Storage.new(store.path+".previous").read().career.cash==3,"Retired game recoverable")
+	for suffix in [".previous",".previous.bak"]:
+		DirAccess.remove_absolute(store.path+suffix)
+	print("Menus and persistence: ",failed," failures.")
+	quit(1 if failed>0 else 0)

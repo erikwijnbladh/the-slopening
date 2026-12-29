@@ -1,0 +1,343 @@
+extends "res://src/ui/drawing.gd"
+## Keyboard, controller and pointer share the same ordered set of actions.
+signal chosen(action: String)
+signal adjusted(index: int, step: int)
+signal moved
+
+const Preferences := preload("res://src/play/preferences.gd")
+const Career := preload("res://src/play/career.gd")
+const LABELS := {
+	"new":"Start vacuuming", "continue":"Continue", "slots":"Choose a save",
+	"options":"Options", "controls":"How to play", "credits":"Credits",
+	"quit":"Quit", "resume":"Resume", "map":"Island guide", "return":"Return to shack",
+	"title":"Save and exit to title", "back":"Back", "stay":"Keep this save",
+	"reset":"Start over", "restore":"Restore defaults"
+}
+const HOW := [
+	["Look & move","Mouse + WASD","Both sticks"],
+	["Vacuum sand","Left click","RT"],
+	["Power surge","Right click","LT"],
+	["Jump / boost","Space","A"],
+	["Sprint","Shift","L stick"],
+	["Crouch","Ctrl","B"],
+	["Sell & upgrade","E","X"],
+	["Return to shack","Hold R","Hold Y"],
+	["Torch","F","D-pad up"],
+	["Pause","Esc","Menu"]
+]
+var prefs: Preferences
+var book: Career
+var is_pad := false
+var page := "title"
+var home := "title"
+var selection := 0
+var rows: Array[String] = []
+var slot_titles: Array[String] = ["","",""]
+var slot_used: Array[bool] = [false,false,false]
+var resetting := 0
+var notice := ""
+var _repeat := 0.0
+var _shade: GradientTexture2D
+
+
+func _ready() -> void:
+	super()
+	_shade = GradientTexture2D.new()
+	_shade.gradient = Gradient.new()
+	_shade.gradient.colors = [Color("032831b9"),Color("03283100")]
+	_shade.width = 512
+	_shade.fill_from = Vector2(.01,0)
+	_shade.fill_to = Vector2(.84,0)
+
+
+func open(next: String) -> void:
+	if next in ["title","pause"]:
+		home = next
+	page = next
+	selection = 0
+	_repeat = 0.0
+	rows.clear()
+	match page:
+		"title":
+			rows.assign(["continue" if slot_used[prefs.slot] else "new","slots","options","controls","credits"])
+			if not OS.has_feature("web"):
+				rows.append("quit")
+		"pause":
+			rows.assign(["resume","return","options","controls","title"])
+		"options":
+			for i in Preferences.NAMES.size():
+				rows.append(str(i))
+			rows.append("restore")
+			rows.append("back")
+		"slots":
+			for i in 3:
+				rows.append("load"+str(i))
+				if slot_used[i]:
+					rows.append("clear"+str(i))
+			rows.append("back")
+		"erase":
+			rows.assign(["stay","reset"])
+		_:
+			rows.append("back")
+	show()
+	queue_redraw()
+
+
+func _process(dt: float) -> void:
+	if not visible:
+		return
+	if page!="options":
+		return
+	_repeat -= dt
+	if _repeat<=0 and selection>=0 and selection<Preferences.NAMES.size() and Preferences.MAXIMA[selection]>2:
+		var step := int(Input.is_action_pressed("ui_right"))-int(Input.is_action_pressed("ui_left"))
+		if step:
+			adjusted.emit(selection,step)
+			_repeat = .105
+			queue_redraw()
+
+
+func _root_point() -> Vector2:
+	return (size * .5 - Vector2(394,389)).round()
+
+
+func _title_pos() -> Vector2:
+	return Vector2(maxf(115,size.x*.11),size.y*.5-367)
+
+
+func _rect(key: String) -> Rect2:
+	var index := rows.find(key)
+	if page=="title":
+		return Rect2(_title_pos()+Vector2(-12,336+index*62),Vector2(385,56))
+	if page=="pause":
+		return Rect2(_root_point()+Vector2(127,181+index*94),Vector2(534,72))
+	var offset := _root_point()
+	if key=="back":
+		return Rect2(offset+Vector2(290,695),Vector2(208,56))
+	if key=="restore":
+		return Rect2(offset+Vector2(228,620),Vector2(332,50))
+	match page:
+		"options":
+			return Rect2(offset+Vector2(45,99+index*51),Vector2(698,47))
+		"slots":
+			var id := int(key.right(1))
+			if key.begins_with("clear"):
+				return Rect2(offset+Vector2(579,209+id*147),Vector2(145,53))
+			return Rect2(offset+Vector2(50,179+id*147),Vector2(510 if slot_used[id] else 688,113))
+		"erase":
+			return Rect2(offset+Vector2(165,407+index*91),Vector2(458,68))
+	return Rect2()
+
+
+func _select(idx: int) -> void:
+	if selection!=idx:
+		selection = idx
+		if idx>=0:
+			moved.emit()
+		queue_redraw()
+
+
+func handle(event: InputEvent) -> void:
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+		_back()
+		return
+	if event.is_action_pressed("ui_up",true) or event.is_action_pressed("forward",true):
+		_select(posmod(maxi(0,selection)-1,rows.size()))
+	elif event.is_action_pressed("ui_down",true) or event.is_action_pressed("back",true):
+		_select((selection+1)%rows.size())
+	elif event.is_action_pressed("ui_accept"):
+		_use(1)
+	elif page=="options" and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
+		_repeat = .39
+		if selection>=0 and selection<Preferences.NAMES.size():
+			_use(-1 if event.is_action_pressed("ui_left") else 1)
+	elif event is InputEventMouse:
+		var index := -1
+		for i in rows.size():
+			if _rect(rows[i]).has_point(event.position):
+				index = i
+				break
+		if index>=0 and (event is InputEventMouseMotion or event.pressed):
+			_select(index)
+		if event is InputEventMouseButton and event.pressed:
+			if event.button_index==MOUSE_BUTTON_RIGHT:
+				_back()
+			elif index>=0 and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+				if page=="options" and index<Preferences.NAMES.size():
+					var down: bool = event.button_index==MOUSE_BUTTON_WHEEL_DOWN or (event.button_index==MOUSE_BUTTON_LEFT and event.position.x < _rect(rows[index]).get_center().x+154)
+					_use(-1 if down else 1)
+				elif event.button_index==MOUSE_BUTTON_LEFT:
+					_use(1)
+
+
+func _use(step: int) -> void:
+	if selection<0 or selection>=rows.size():
+		return
+	var key := rows[selection]
+	if key.is_valid_int():
+		adjusted.emit(int(key),step)
+		queue_redraw()
+	elif key=="back" or key=="stay":
+		_back()
+	elif key.begins_with("clear"):
+		resetting = int(key.right(1))
+		open("erase")
+	elif key in ["credits","options","controls"]:
+		chosen.emit("flip")
+		open(key)
+	elif key=="reset":
+		chosen.emit("reset"+str(resetting))
+	else:
+		chosen.emit(key)
+
+
+func _back() -> void:
+	if page=="pause":
+		chosen.emit("resume")
+	elif page=="erase":
+		open("slots")
+	elif page!="title":
+		chosen.emit("flip")
+		open(home)
+
+
+func _draw() -> void:
+	if not prefs:
+		return
+	if page=="title":
+		_title()
+		return
+	draw_rect(Rect2(Vector2.ZERO,size),VEIL)
+	var root := _root_point()
+	if page=="pause":
+		_card(root+Vector2(80,34),Vector2(628,706),"ON A BREAK")
+	else:
+		var titles := {"slots":"SAVE FILES","options":"OPTIONS","controls":"HOW TO PLAY","credits":"CREDITS","erase":"START OVER?"}
+		_card(root,Vector2(788,778),titles.get(page,""))
+	match page:
+		"pause":
+			words("Automatic saving is on" if notice.is_empty() else notice,root+Vector2(394,699),22,TEAL,1)
+		"controls":
+			_how(root)
+		"options":
+			_options()
+		"credits":
+			_credits(root)
+		"slots":
+			_slots(root)
+		"erase":
+			words("Start a new game in save %d?"%(resetting+1),root+Vector2(394,258),35,INK,1)
+			words("This replaces your progress on that beach.",root+Vector2(394,325),25,RED,1)
+	for i in rows.size():
+		var key := rows[i]
+		if LABELS.has(key):
+			_button(_rect(key),LABELS[key],selection==i,key=="reset")
+
+
+func _card(p: Vector2, dimensions: Vector2, title: String) -> void:
+	box(Rect2(p+Vector2(4,10),dimensions), SHADOW,22)
+	box(Rect2(p,dimensions),CREAM,22,5,INK)
+	box(Rect2(p+Vector2(5,5),Vector2(dimensions.x-10,74)),TEAL,17)
+	draw_rect(Rect2(p+Vector2(5,55),Vector2(dimensions.x-10,31)),TEAL)
+	stripe(Rect2(p+Vector2(5,76),Vector2(dimensions.x-10,11)))
+	words(title,p+Vector2(dimensions.x*.5,40),39,PAPER,1,DISPLAY)
+
+
+func _button(r: Rect2, s: String, on: bool, caution := false) -> void:
+	var color := (RED if caution else GOLD) if on else PAPER
+	box(Rect2(r.position+Vector2(0,4),r.size),INK,10)
+	box(r,color,10,3,INK)
+	words(s,r.get_center()-Vector2(0,1),29 if r.size.y>=58 else 24,PAPER if on and caution else INK,1)
+
+
+func _title() -> void:
+	draw_texture_rect(_shade,Rect2(Vector2.ZERO,size),false)
+	draw_set_transform(_title_pos()+Vector2(-20,1),deg_to_rad(-6.0))
+	# Beach hut lettering, with a dimensional painted edge and a little sun.
+	var sun := Vector2(368,73)
+	for i in 12:
+		var d := Vector2.from_angle(i*TAU/12)
+		draw_line(sun+d*74,sun+d*94,INK,15,true)
+		draw_line(sun+d*74,sun+d*94,GOLD,8,true)
+	draw_circle(sun,68,INK,true,-1,true)
+	draw_circle(sun,61,GOLD,true,-1,true)
+	draw_circle(sun,48,Color("ffab30"),true,-1,true)
+	draw_rect(Rect2(7,15,113,51),RED)
+	words("THIS",Vector2(65,39),43,CREAM,1,DISPLAY,6,INK)
+	for j in 2:
+		var text := "BEACH" if j==0 else "SUCKS"
+		var pos := Vector2(0,125+j*126)
+		words(text,pos+Vector2(4,12),149,RED,0,DISPLAY,22,INK)
+		words(text,pos+Vector2(1,7),149,RED,0,DISPLAY,12,INK)
+		words(text,pos,149,CREAM if j==0 else GOLD,0,DISPLAY,10,INK)
+	draw_set_transform(Vector2.ZERO)
+	for i in rows.size():
+		var key := rows[i]
+		var r := _rect(key)
+		var primary := i==selection
+		var text: String = LABELS[key]
+		if primary:
+			box(r.grow(3),INK,10)
+			box(r,GOLD,8)
+			triangle(r.position+Vector2(28,28),Vector2.RIGHT,10,INK)
+		words(text,r.position+Vector2(51,26),33 if primary else 31,INK if primary else CREAM,0,TEXT,0 if primary else 6)
+	var footer := notice if not notice.is_empty() else "Save %d   ·   "%(prefs.slot+1)+slot_titles[prefs.slot]
+	words(footer,Vector2(38,size.y-32),21,CREAM,0,TEXT,5)
+	words("v"+str(ProjectSettings.get_setting("application/config/version")),size-Vector2(38,32),19,CREAM,2,TEXT,5)
+
+
+func _options() -> void:
+	for i in Preferences.NAMES.size():
+		var r := _rect(str(i))
+		var p := r.position
+		var focused := selection==i
+		if focused:
+			box(r,GOLD,6)
+		words(Preferences.NAMES[i],p+Vector2(16,23),24,INK)
+		words(prefs.label(i),p+Vector2(503,23),24,INK if focused else TEAL,1)
+		for s in [-1,1]:
+			var pt := p+Vector2(504+s*162,23)
+			draw_circle(pt,16,INK,true,-1,true)
+			triangle(pt,Vector2(s,0),8,CREAM)
+
+
+func _how(p: Vector2) -> void:
+	words("Vacuum up the dune. Sell your haul at the striped shack.",p+Vector2(394,126),26,TEAL,1)
+	words("Buy bigger tools and uncover the island buried underneath.",p+Vector2(394,163),24,INK,1)
+	for j in 3:
+		words(["Action","Keyboard & mouse","Controller"][j],p+Vector2(60+237*j,223),23,RED)
+	for i in HOW.size():
+		if i%2==0:
+			box(Rect2(p+Vector2(45,243+i*38),Vector2(698,37)),PAPER,4)
+		for j in 3:
+			words(HOW[i][j],p+Vector2(60+237*j,260+i*38),22,INK)
+
+
+func _slots(p: Vector2) -> void:
+	words("Each file keeps a separate island.",p+Vector2(394,128),25,TEAL,1)
+	for i in rows.size():
+		var key := rows[i]
+		var r := _rect(key)
+		if key=="back":
+			continue
+		var id := int(key.right(1))
+		if key.begins_with("load"):
+			box(r,GOLD if selection==i else PAPER,10,2)
+			words("Save %d"%(id+1),r.position+Vector2(24,36),31,INK,0,DISPLAY)
+			words(slot_titles[id],r.position+Vector2(24,81),24,TEAL)
+		elif key.begins_with("clear"):
+			_button(r,"Start over",selection==i,true)
+
+
+func _credits(p: Vector2) -> void:
+	words("THIS BEACH SUCKS",p+Vector2(394,162),55,INK,1,DISPLAY)
+	words("A very small business on a very sandy island",p+Vector2(394,229),25,TEAL,1)
+	var lines := ["Made with Godot Engine 4.7 and Blender",
+		"Original 3D models and procedural materials",
+		"Music and sound effects created with OpenAI Sound",
+		"Radio   ·   Checkout / Sunburn / Low Tide",
+		"Type   ·   Anton and Barlow Semi Condensed",
+		"See the included license files for attribution."]
+	for i in lines.size():
+		words(lines[i],p+Vector2(394,325+i*48),23,INK,1)
+	words("Thanks for cleaning up.",p+Vector2(394,634),30,RED,1)

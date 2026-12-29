@@ -9,6 +9,7 @@ const MAGIC := "COVE"
 const MAX_HEADER := 1048576
 
 var path: String
+var keep_backup := false
 
 
 func _init(filename := "user://island.sav") -> void:
@@ -40,9 +41,12 @@ func write(book: Career, field: Sand, point: Vector3, yaw: float, pitch: float) 
 	var dir := DirAccess.open(path.get_base_dir())
 	var name := path.get_file()
 	if dir.file_exists(name):
-		if dir.rename(name, name+".bak") != OK:
+		if dir.rename(name, name+(".invalid" if keep_backup else ".bak")) != OK:
 			return false
-	return dir.rename(name+".tmp",name) == OK
+	ok = dir.rename(name+".tmp",name) == OK
+	if ok:
+		keep_backup = false
+	return ok
 
 
 func exists() -> bool:
@@ -53,7 +57,8 @@ func read() -> Dictionary:
 	for suffix in ["", ".bak"]:
 		var save := _read_file(path+suffix)
 		if save:
-			save["fallback"] = not suffix.is_empty()
+			keep_backup = not suffix.is_empty()
+			save["fallback"] = keep_backup
 			return save
 	return {}
 
@@ -96,3 +101,21 @@ func _read_file(filename: String) -> Dictionary:
 		return {}
 	data.volume = volume
 	return data
+
+
+static func file_for(slot: int) -> String:
+	return "user://island.sav" if slot==0 else "user://island%d.sav"%(slot+1)
+
+
+## Explicitly starting over retires the old pair. Keep one previous
+## playthrough per slot on disk for recovery outside the game.
+func retire() -> bool:
+	var dir := DirAccess.open(path.get_base_dir())
+	if not dir:
+		return false
+	var name := path.get_file()
+	for suffix in [".bak",""]:
+		if dir.file_exists(name+suffix):
+			if dir.rename(name+suffix,name+".previous"+suffix) != OK:
+				return false
+	return true

@@ -1,0 +1,91 @@
+extends RefCounted
+
+const PATH := "user://options.cfg"
+const NAMES := ["Music", "Sound effects", "Waves", "Look speed", "Invert vertical look",
+		"Vacuum trigger", "Camera motion", "Field of view", "Shadows & smoothing", "Display"]
+const MAXIMA := [20,20,20,24,1,1,2,12,2,1]
+const DEFAULTS := [9,17,18,8,0,0,2,6,1,0]
+
+var values: Array[int] = []
+var slot := 0
+var path := PATH
+
+
+func _init() -> void:
+	values.assign(DEFAULTS)
+
+
+func read() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return
+	var index = cfg.get_value("game","slot",0)
+	if index is int:
+		slot = clampi(index,0,2)
+	for i in values.size():
+		var v = cfg.get_value("settings",NAMES[i],DEFAULTS[i])
+		if v is int:
+			values[i] = clampi(v,0,MAXIMA[i])
+
+
+func write() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("game","slot",slot)
+	for i in values.size():
+		cfg.set_value("settings",NAMES[i],values[i])
+	cfg.save(path)
+
+
+func label(i: int) -> String:
+	match i:
+		0,1,2:
+			return "%d%%" % (values[i]*5)
+		3:
+			return "%d%%" % (20+values[i]*10)
+		4:
+			return "On" if values[i] else "Off"
+		5:
+			return "Toggle" if values[i] else "Hold"
+		6:
+			return ["Still","Reduced","Full"][values[i]]
+		7:
+			return "%d°"%(55+values[i]*3)
+		8:
+			return ["Low","Medium","High"][values[i]]
+		9:
+			return "Fullscreen" if values[i] else "Windowed"
+	return ""
+
+
+func adjust(index: int, step: int) -> void:
+	var limit: int = MAXIMA[index]
+	if limit<=2:
+		values[index] = posmod(values[index]+step,limit+1)
+	else:
+		values[index] = clampi(values[index]+step,0,limit)
+
+
+func apply(game, graphics := true, window := true) -> void:
+	game.sound.music = values[0]/20.0
+	game.sound.effects = values[1]/20.0
+	game.sound.ambience = values[2]/20.0
+	game.player.sensitivity = (20+values[3]*10)/100.0
+	game.player.invert_y = values[4] != 0
+	game.player.bob = [0.0,0.35,1.0][values[6]]
+	game.player.camera.fov = 55+values[7]*3
+	if graphics:
+		var quality := values[8]
+		var viewport: Viewport = game.get_viewport()
+		viewport.msaa_3d = [Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
+		game.island.sun.directional_shadow_mode = [
+			DirectionalLight3D.SHADOW_ORTHOGONAL,
+			DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
+			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][quality]
+		game.island.sun.directional_shadow_max_distance = [25.0,40.0,58.0][quality]
+		game.island.sun.directional_shadow_split_1 = .225 if quality==1 else .093
+		game.island.sun.directional_shadow_blend_splits = quality>0
+		RenderingServer.directional_shadow_atlas_set_size([1024,2048,4096][quality],true)
+	if window and DisplayServer.get_name()!="headless":
+		var full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN,DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+		if full != bool(values[9]):
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if values[9] else DisplayServer.WINDOW_MODE_WINDOWED)

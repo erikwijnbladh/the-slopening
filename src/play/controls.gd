@@ -44,3 +44,19 @@ static func _axis(action: String, axis: int, sign_value: int) -> void:
 	event.axis_value = sign_value
 	if not InputMap.action_has_event(action, event):
 		InputMap.action_add_event(action, event)
+
+
+# Stick axes generate many events during one tilt. A small hysteresis band
+# gives the same single step in a menu as tapping the directional pad.
+var _axes := Vector2i.ZERO
+
+func ui_axis(event: InputEventJoypadMotion) -> bool:
+	var a := event.axis
+	if a!=JOY_AXIS_LEFT_X and a!=JOY_AXIS_LEFT_Y:
+		return false
+	if absf(event.axis_value)<.35:
+		_axes[a] = 0
+	if absf(event.axis_value)<.67 or _axes[a]==signf(event.axis_value):
+		return false
+	_axes[a] = signf(event.axis_value) as int
+	return true

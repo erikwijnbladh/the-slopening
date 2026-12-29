@@ -15,10 +15,13 @@ const Vacuum := preload("res://src/effects/vacuum.gd")
 const Sound := preload("res://src/effects/soundscape.gd")
 const Suction := preload("res://src/effects/suction.gd")
 const Hud := preload("res://src/ui/hud.gd")
+const Preferences := preload("res://src/play/preferences.gd")
+const Menu := preload("res://src/ui/menu.gd")
 const Shop := preload("res://src/ui/shop.gd")
 
-enum Mode { BEACH, SHOP, PAUSE }
+enum Mode { BEACH, SHOP, MENU, JOURNAL, FINALE }
 
+var controls := Controls.new()
 var island := Island.new()
 var terrain := Terrain.new()
 var finds := Finds.new()
@@ -30,6 +33,13 @@ var sound := Sound.new()
 var stream := Suction.new()
 var player := Player.new()
 var hud := Hud.new()
+var menu := Menu.new()
+var prefs := Preferences.new()
+var title_cam := Camera3D.new()
+var panorama := 0.0
+var sticky := false
+var toggling := false
+var started := false
 var shop := Shop.new()
 var book := Career.new()
 var storage := Storage.new()
@@ -48,6 +58,9 @@ var _hold_off := false
 
 func _ready() -> void:
 	Controls.setup()
+	if not testing:
+		prefs.read()
+		storage.path = Storage.file_for(prefs.slot)
 	add_child(island)
 	island.build()
 	add_child(terrain)
@@ -88,8 +101,26 @@ func _ready() -> void:
 	shop.visible = false
 	shop.leave.connect(resume)
 	shop.purchase.connect(purchase)
-	if not testing:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	add_child(title_cam)
+	title_cam.fov = 62
+	title_cam.far = 450
+	menu.prefs = prefs
+	menu.book = book
+	add_child(menu)
+	menu.hide()
+	menu.chosen.connect(_menu_action)
+	menu.adjusted.connect(_adjust_setting)
+	menu.moved.connect(func(): sound.play("switch",.115,1.52))
+	prefs.apply(self,true,not testing)
+	var direct := get_tree().root.has_meta("launch_beach")
+	if direct:
+		get_tree().root.remove_meta("launch_beach")
+	if not testing and (not direct or save_blocked):
+		title()
+	else:
+		started = true
+		if not testing:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if save_blocked:
 		hud.alert("Could not read the save. Autosave disabled.",9)
 	elif data.get("fallback", false):
@@ -97,11 +128,14 @@ func _ready() -> void:
 
 
 func save_game() -> bool:
-	if save_blocked or testing:
+	if save_blocked or testing or not started:
 		return false
 	auto_save = 0.0
 	var ok := storage.write(book,terrain.field,player.position,player.rotation_degrees.y,player.camera.rotation_degrees.x)
-	if not ok:
+	if ok:
+		menu.notice = ""
+	else:
+		menu.notice = "Could not write save"
 		hud.alert("Could not save your game",6)
 	return ok
 
@@ -118,23 +152,35 @@ func _notification(what: int) -> void:
 func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value)>0.36):
 		hud.is_pad = true
-	elif e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventKey:
+	elif e is InputEventMouseButton or (e is InputEventMouseMotion and e.relative.length_squared()>0.0) or e is InputEventKey:
 		hud.is_pad = false
+	if e is InputEventJoypadMotion and mode != Mode.BEACH and not controls.ui_axis(e):
+		return
 	shop.is_pad = hud.is_pad
+	menu.is_pad = hud.is_pad
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F11:
+		_adjust_setting(9,1)
+		return
+	if mode == Mode.MENU:
+		menu.handle(e)
+		return
 	if mode == Mode.SHOP:
 		shop.handle(e)
 		return
 	if e.is_action_pressed("pause"):
 		if mode == Mode.BEACH:
 			pause_game()
-		else:
-			resume()
 		return
 	if mode != Mode.BEACH:
 		return
 	if e is InputEventMouseMotion and (testing or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
 		player.look(e.screen_relative * player.sensitivity * 0.0021)
 		vacuum.sway = (vacuum.sway + e.screen_relative * 0.001).limit_length(0.14)
+	if e.is_action_pressed("vacuum") and prefs.values[5] and not _hold_off and not toggling:
+		sticky = not sticky
+		toggling = true
+	if e.is_action_released("vacuum"):
+		toggling = false
 	if e.is_action_pressed("use") and post.nearby(player.position):
 		enter_shop()
 
@@ -154,9 +200,12 @@ func _physics_process(dt: float) -> void:
 			go_home()
 	else:
 		returning = 0.0
-	if _hold_off and not Input.is_action_pressed("vacuum"):
+	if not Input.is_action_pressed("vacuum"):
 		_hold_off = false
-	var press := Input.is_action_pressed("vacuum") and not _hold_off
+		toggling = false
+	if book.fullness()>=1.0 or returning>0.0:
+		sticky = false
+	var press := (sticky if prefs.values[5] else Input.is_action_pressed("vacuum")) and not _hold_off
 	var surge := Input.is_action_just_pressed("burst") and charge>=1.0 and book.pulse_radius()>0
 	firing = (press or surge) and book.fullness()<1.0 and returning<=0.0 and not book.finished
 	charge = minf(1.0,charge+dt/(10.0-book.levels[Career.Part.PULSE]))
@@ -243,6 +292,7 @@ func go_home() -> void:
 
 func enter_shop() -> void:
 	mode = Mode.SHOP
+	sticky = false
 	last_sale = book.sell()
 	sound.sale(last_sale)
 	firing = false
@@ -267,7 +317,10 @@ func purchase(part: int) -> void:
 
 
 func pause_game() -> void:
-	mode = Mode.PAUSE
+	mode = Mode.MENU
+	sticky = false
+	menu.open("pause")
+	hud.hide()
 	sound.stop_tool()
 	firing = false
 	save_game()
@@ -278,7 +331,11 @@ func pause_game() -> void:
 func resume() -> void:
 	sound.play("zip",.42,1.18)
 	mode = Mode.BEACH
-	_hold_off = true
+	started = true
+	player.camera.make_current()
+	vacuum.show()
+	menu.hide()
+	_hold_off = Input.is_action_pressed("vacuum")
 	shop.hide()
 	hud.show()
 	if not testing:
@@ -302,3 +359,109 @@ func _step(landing := false) -> void:
 	var p := player.position
 	var wood := post.nearby(p) and p.y>.09
 	sound.step(wood,landing)
+
+
+func _process(dt: float) -> void:
+	if mode==Mode.MENU and menu.home=="title":
+		panorama += dt*prefs.values[6]*.5
+		_pan_camera()
+
+
+func _pan_camera() -> void:
+	title_cam.position = Vector3(-3.9+1.23*sin(panorama*.135),3.16+.31*sin(panorama*.224),33.4)
+	title_cam.look_at(Vector3(1.34,2.1,21.98))
+
+
+func title() -> void:
+	mode = Mode.MENU
+	sticky = false
+	fire_stop()
+	hud.hide()
+	shop.hide()
+	vacuum.hide()
+	title_cam.make_current()
+	panorama = 0.0
+	_pan_camera()
+	_slots()
+	menu.open("title")
+	if not testing:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func fire_stop() -> void:
+	firing = false
+	sound.stop_tool()
+
+
+func _slots() -> void:
+	for i in 3:
+		var store := Storage.new(Storage.file_for(i))
+		var data := {} if testing else store.read()
+		menu.slot_used[i] = not testing and store.exists()
+		if data:
+			var progress := 1.0-float(data.mass)/maxf(1.0,data.full)
+			menu.slot_titles[i] = "Beach open" if data.career.finished else "%.2f%% cleared   ·   %s   ·   %d min" % [100*progress,Career.dollars(data.career.cash),int(data.career.elapsed/60.0)]
+		elif menu.slot_used[i]:
+			menu.slot_titles[i] = "Unreadable save"
+		else:
+			menu.slot_titles[i] = "New beach"
+	if save_blocked:
+		menu.notice = "Could not load this save. Choose a different file."
+
+
+func _menu_action(key: String) -> void:
+	match key:
+		"continue","new","resume":
+			if not save_blocked:
+				resume()
+			else:
+				menu.open("slots")
+		"title":
+			if save_game() or testing:
+				title()
+			else:
+				menu.queue_redraw()
+		"quit":
+			sound.silence()
+			get_tree().quit()
+		"return":
+			go_home()
+			resume()
+		"slots":
+			_slots()
+			menu.open("slots")
+		"restore":
+			prefs.values.assign(Preferences.DEFAULTS)
+			prefs.apply(self,true,not testing)
+			if not testing:
+				prefs.write()
+			menu.queue_redraw()
+		"flip":
+			sound.play("zip",.21,1.28)
+		_:
+			if key.begins_with("load") or key.begins_with("reset"):
+				var id := int(key.right(1))
+				var reset := key.begins_with("reset")
+				if not reset and id==prefs.slot:
+					_menu_action("continue")
+					return
+				if testing:
+					return
+				if reset and not Storage.new(Storage.file_for(id)).retire():
+					menu.notice = "Could not replace the file."
+					title()
+					return
+				prefs.slot = id
+				prefs.write()
+				get_tree().root.set_meta("launch_beach",true)
+				sound.silence()
+				get_tree().reload_current_scene()
+
+
+func _adjust_setting(index: int, step: int) -> void:
+	prefs.adjust(index,step)
+	prefs.apply(self,index==8,index==9 and not testing)
+	if not testing:
+		prefs.write()
+	sound.play("switch",.23,1.16)
+	menu.queue_redraw()

@@ -8,6 +8,7 @@ const EVENTS := [
 	"spill","launch","whistle","cash","duck","clack","zip","switch",
 	"ratchet","crumble","bell","coin","bonus","pop","surge"
 ]
+var silent := AudioServer.get_driver_name()=="Dummy" and not OS.has_feature("movie")
 var sounds: Dictionary[String,AudioStream] = {}
 var beds: Dictionary[String,AudioStreamPlayer] = {}
 var pool: Array[AudioStreamPlayer] = []
@@ -36,9 +37,13 @@ var _last_step := 0
 
 
 func _ready() -> void:
+	add_child(radio)
 	rng.randomize()
 	for key in MUSIC + LOOPS + EVENTS:
 		sounds[key] = load("res://assets/audio/%s.ogg"%key)
+	if silent:
+		set_process(false)
+		return
 	for key in LOOPS:
 		var b := AudioStreamPlayer.new()
 		b.stream = sounds[key]
@@ -51,7 +56,6 @@ func _ready() -> void:
 		add_child(voice)
 		pool.append(voice)
 	radio.finished.connect(_next)
-	add_child(radio)
 	beds.breakers.play()
 	_theme(0)
 
@@ -132,6 +136,8 @@ func stop_tool() -> void:
 
 
 func play(key: String, gain := .46, pitch := 1.0, delay := 0.0) -> void:
+	if silent:
+		return
 	if delay>0:
 		_events.append([key,gain,pitch,delay])
 		return
