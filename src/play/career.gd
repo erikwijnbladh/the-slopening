@@ -3,6 +3,7 @@ extends RefCounted
 ## until a sale. The same rules are used by the shop and the simulation tests.
 
 const Sand := preload("res://src/world/sand.gd")
+const Contract := preload("res://src/orbit/contract.gd")
 enum Part { NOZZLE, BIN, MOTOR, BOOTS, PULSE }
 const PARTS := ["Nozzle", "Bin", "Motor", "Boots", "Surge"]
 const COSTS := [
@@ -41,6 +42,11 @@ var finished := false
 var pool_shot := false
 var best_load := 0
 var bursts := 0
+var orbit := Contract.new()
+
+
+func has_hose() -> bool:
+	return finished or levels.max()>0
 
 
 func radius() -> float:
@@ -175,7 +181,8 @@ func to_dict() -> Dictionary:
 		"sand_value": sand_value, "bonus": bonus, "sales": sales, "sold": sold,
 		"finds": finds.duplicate(), "mascot": mascot, "target": target,
 		"records": records.duplicate(), "stamps": stamps.duplicate(), "elapsed": elapsed,
-		"finished": finished, "pool_shot": pool_shot, "best_load": best_load, "bursts": bursts
+		"finished": finished, "pool_shot": pool_shot, "best_load": best_load, "bursts": bursts,
+		"orbit": orbit.snapshot()
 	}
 
 
@@ -214,9 +221,18 @@ func load_dict(data: Dictionary) -> bool:
 	for score in scores:
 		if typeof(score)!=TYPE_INT or score<0 or (score>0 and not data.finished):
 			return false
+	# Old saves predate the orbital route. A new beach always gets a
+	# fresh contract, even if the previous slot had already left Earth.
+	var contract := Contract.new()
+	if data.has("orbit"):
+		if not data.orbit is Dictionary or not contract.restore(data.orbit):
+			return false
+		if contract.entered and not data.finished and ranks.max()==0:
+			return false
+	orbit = contract
 	levels.assign(ranks)
 	records.assign(scores)
 	for key in to_dict():
-		if key not in ["levels","records"]:
+		if key not in ["levels","records","orbit"]:
 			set(key, data.get(key,-1 if key in ["mascot","target"] else false))
 	return true

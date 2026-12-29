@@ -56,6 +56,7 @@ var orientation := Quaternion.IDENTITY
 var zoom := 0.0
 var active := false
 var entered := false
+var charge := 1.0
 var finished := false
 var stage_time := 0.0
 var times: Array[float] = []
@@ -73,6 +74,7 @@ func _new_world() -> void:
 	removed = 0
 	stage_time = 0.0
 	zoom = 0.0
+	charge = 1.0
 	# Frame Africa and the Mediterranean, then the rings at a tilted angle.
 	var spin := Basis(Vector3.UP,deg_to_rad([-12.0,61.0,163.0][body]))
 	var tilt := Basis(Vector3.RIGHT,deg_to_rad([18.0,17.0,-7.0][body]))
@@ -225,7 +227,7 @@ func snapshot() -> Dictionary:
 		"ranks":ranks.duplicate(), "cash":cash, "cargo":cargo, "pay":pay,
 		"sales":sales, "pulls":pulls, "elapsed":elapsed, "stage_time":stage_time,
 		"times":times.duplicate(), "orientation":orientation, "zoom":zoom,
-		"active":active, "entered":entered, "finished":finished
+		"active":active, "entered":entered, "finished":finished, "charge":charge
 	}
 
 
@@ -240,10 +242,10 @@ func restore(data: Dictionary) -> bool:
 		return false
 	if data.active and not data.entered:
 		return false
-	for key in ["elapsed","stage_time","zoom"]:
+	for key in ["elapsed","stage_time","zoom","charge"]:
 		if not _valid_time(data.get(key)):
 			return false
-	if data.stage_time>data.elapsed or data.zoom>1.0:
+	if data.stage_time>data.elapsed or data.zoom>1.0 or data.charge>1.0:
 		return false
 	if not data.get("times") is Array or data.times.size()!=data.body+int(data.finished):
 		return false
@@ -285,7 +287,7 @@ func restore(data: Dictionary) -> bool:
 	relics = times.size()
 	removed = total
 	for key in ["cash","cargo","pay","sales","pulls","elapsed","stage_time","zoom",
-			"orientation","active","entered","finished"]:
+			"orientation","active","entered","finished","charge"]:
 		set(key,data[key])
 	return true
 
