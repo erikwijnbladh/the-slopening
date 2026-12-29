@@ -45,6 +45,8 @@ func go() -> void:
 	var shop := game.shop
 	var book := game.book
 	game.enter_shop()
+	for glyph in "→³·…°":
+		verify(Shop.TEXT.has_char(glyph.unicode_at(0)),"Bundled text font covers "+glyph)
 	shop.selected = Shop.NAMES.size()
 	verify(shop.preview()==Vector2i.ZERO,"Leaving shows starter gear")
 	check_product(shop,0,0)

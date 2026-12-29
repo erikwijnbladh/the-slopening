@@ -4,7 +4,8 @@ extends Control
 
 const Controls := preload("res://src/play/controls.gd")
 const DISPLAY := preload("res://assets/fonts/Anton-Regular.ttf")
-const TEXT := preload("res://assets/fonts/BarlowSemiCondensed-Bold.ttf")
+# The installed OS fonts need not contain the shop and map arrows.
+const TEXT := preload("res://assets/fonts/interface.tres")
 const INK := Color("123340")
 const SHADOW := Color("101e27c9")
 const CREAM := Color("fff7db")
