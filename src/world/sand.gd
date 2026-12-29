@@ -262,25 +262,46 @@ func _disconnected() -> void:
 		var floating := columns[i] & ~support[i]
 		if floating:
 			fallen[i] = floating
+	if not fallen.is_empty():
+		_drop_spans(support)
+
+
+func _drop_spans(support: PackedInt64Array) -> void:
+	# The original scoop may be far from the roof that fell. Include the
+	# one-sample skin around all detached spans, while leaving any part
+	# of that skin shared with a supported surface exactly as it was.
+	var affected: Dictionary[int,int] = {}
 	for i: int in fallen:
-		var mask := fallen[i]
+		var bits := fallen[i]
 		columns[i] = support[i]
 		_track(i)
-		var lower := NY
-		var upper := 0
+		affected[i] = affected.get(i,0) | bits | (bits<<1) | (bits>>1)
+		for n: int in NEIGHBORS:
+			affected[i+n] = affected.get(i+n,0) | bits
+	for i: int in affected:
+		var solid := columns[i]
+		var keep := solid | (solid<<1) | (solid>>1)
+		keep |= columns[i-1] | columns[i+1] | columns[i-ROW] | columns[i+ROW]
+		var mask := affected[i] & ~keep
+		if not mask:
+			continue
+		var bottom := 0
+		while not (mask&1):
+			mask >>= 1
+			bottom += 1
+		var index := (bottom+1)*PLANE+i
+		var top := bottom-1
 		while mask:
-			var y := 0
-			while (mask & (1<<y)) == 0:
-				y += 1
-			var index := (y+1)*PLANE+i
-			fallen_units += density[index]
-			density[index] = 0
-			lower = mini(lower,y)
-			upper = maxi(upper,y)
-			mask &= ~(1<<y)
-		var x := i%ROW-1
-		var z := i/ROW-1
-		_mark_box(Vector3i(x,lower,z),Vector3i(x,upper,z))
+			if mask&1:
+				fallen_units += density[index]
+				density[index] = 0
+			index += PLANE
+			top += 1
+			mask >>= 1
+		if fallen.has(i):
+			var x := i%ROW-1
+			var z := i/ROW-1
+			_mark_box(Vector3i(x,bottom,z),Vector3i(x,top,z))
 
 
 func _crumbs(low: Vector3i,high: Vector3i) -> int:
