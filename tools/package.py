@@ -5,10 +5,12 @@ No account, signing credentials or store upload required.
 """
 import argparse
 import hashlib
+import re
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import textwrap
 import zipfile
 
 
@@ -31,6 +33,30 @@ def run_godot(exe, *args):
             print(line)
 
 
+def guide():
+    """Format the player section as a plain-text handout with aligned controls."""
+    source = (ROOT / "README.md").read_text(encoding="utf-8")
+    text = source[source.index("1. Pick"):source.index("## Development")].replace("**", "")
+    lines = []
+    for line in text.splitlines():
+        if line.startswith("| ---"):
+            continue
+        if line.startswith("|"):
+            action, keyboard, controller = map(str.strip, line.strip("|").split("|"))
+            line = f"{action:<36} {keyboard:<22} {controller}"
+            if action == "Action":
+                lines.append(line)
+                line = "-" * 81
+        elif line.startswith("## "):
+            line = line[3:].upper()
+        else:
+            line = re.sub(r"\[(.*?)\]\(.*?\)", r"\1", line)
+            indent = "   " if re.match(r"^\d+\. ", line) else ""
+            line = textwrap.fill(line, width=76, subsequent_indent=indent)
+        lines.append(line)
+    return "\n".join(lines).rstrip() + "\n\n"
+
+
 def player_notes(target):
     launch = {
         "Windows": "Extract the folder and run ThisBeachSucks.exe. Keep the .pck beside it.",
@@ -42,10 +68,8 @@ def player_notes(target):
         "Linux": "The Linux build targets x86-64 with OpenGL 3.3 support.",
         "macOS": "The Mac playtest has an ad-hoc signature and is not notarized.",
     }
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    guide = readme[readme.index("1. Pick"):readme.index("## Development")]
     return ("THIS BEACH SUCKS\n\n" + launch[target] + "\n" + signing[target] +
-            "\n\n" + guide + "Engine and font notices are in the licenses folder.\n")
+            "\n\n" + guide() + "Engine and font notices are in the licenses folder.\n")
 
 
 def archive(target, exported, output):
@@ -60,9 +84,10 @@ def archive(target, exported, output):
                     file.filename = name + "/" + file.filename
                     z.writestr(file, data)
         else:
-            for path in sorted(exported.parent.iterdir()):
-                if path.is_file() and path.suffix in [".exe", ".x86_64", ".pck", ".dll", ".so"]:
-                    z.write(path, name + "/" + path.name)
+            # These native Compatibility presets have no adjacent libraries.
+            # Do not include an old executable left in the export directory.
+            for path in (exported, exported.with_suffix(".pck")):
+                z.write(path, name + "/" + path.name)
         z.writestr(name + "/Play.txt", player_notes(target))
         for file in sorted((ROOT / "licenses").glob("*.txt")):
             z.write(file, name + "/licenses/" + file.name)
