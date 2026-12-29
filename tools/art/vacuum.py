@@ -41,11 +41,12 @@ def label(m, name, p, color, size):
     m.text(name,p,size,color,.001,rot(-90,0,0),font="BarlowSemiCondensed-Bold")
 
 
-def grip(m):
+def grip(m, held):
     m.beam((0,-.004,.012),(0,-.176,.068),.061,.059,BLACK,.012)
     m.box((0,-.036,-.018),(.049,.042,.043),RED,.007,rot(-20))
     m.box((0,-.177,.066),(.077,.024,.094),RUBBER,.009,rot(-15))
-    hand(m)
+    if held:
+        hand(m)
 
 
 def meter(m, main=CREAM):
@@ -69,11 +70,11 @@ def meter(m, main=CREAM):
     m.ball(p+normal*.02,.004,STEEL,sides=10,rings=5)
 
 
-def core(m, rank):
+def core(m, rank, held=True):
     main,accent = [(CREAM,ORANGE), (MANGO,INDIGO), (RED,CREAM),
                     (TEAL,MINT),(INDIGO,MANGO),(PURPLE,CREAM)][rank]
     # Two piece motor housing with rubber bumpers, panel seams, strakes & screws.
-    grip(m)
+    grip(m,held)
     m.box((0,0,-.041),(.181,.157,.257),main,.041,segments=5,rough=.42)
     m.box((0,-.029,-.039),(.183,.037,.259),accent,.018,segments=3,rough=.46)
     m.box((0,.003,-.14),(.185,.156,.072),accent,.025,segments=4,rough=.4)
