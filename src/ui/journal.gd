@@ -3,6 +3,7 @@ extends "res://src/ui/drawing.gd"
 ## remaining solid samples in each column, including excavations from below.
 signal closed
 signal moved
+signal fit_mascot(id: int)
 
 const Career := preload("res://src/play/career.gd")
 const Places := preload("res://src/world/locations.gd")
@@ -127,7 +128,10 @@ func _flip(next: int) -> void:
 
 
 func _pick() -> void:
-	if _allow_track():
+	if page==1 and book.finds.has(cursor[1]):
+		fit_mascot.emit(-1 if book.mascot==cursor[1] else cursor[1])
+		closed.emit()
+	elif _allow_track():
 		pin = -1 if pin==_target() else _target()
 		closed.emit()
 
@@ -230,8 +234,11 @@ func _draw() -> void:
 		_draw_collection()
 	var enabled := _allow_track()
 	var action := "Remove pin" if pin==_target() else "Pin on beach"
-	if not enabled:
-		action = "Uncovered" if page==0 else "Collected"
+	if page==1 and book.finds.has(cursor[1]):
+		enabled = true
+		action = "Unclip" if cursor[1]==book.mascot else "Clip to vacuum"
+	elif not enabled:
+		action = "Uncovered"
 	var track := _track()
 	box(track,GOLD if enabled else PALE,9,4 if hover==2 else 2,RED if hover==2 and enabled else INK)
 	var w := keycap(track.position+Vector2(13,28),"A" if is_pad else "Enter",CREAM,19) if enabled else 0.0
@@ -323,12 +330,17 @@ func _draw_collection() -> void:
 		if book.finds.has(i):
 			var source := Rect2(i%4*192,i/4*192,192,192)
 			draw_texture_rect_region(STAMPS,Rect2(r.get_center()-Vector2.ONE*41,Vector2.ONE*82),source)
+			if i==book.mascot:
+				var p := r.end-Vector2(16,16)
+				draw_circle(p,12,TEAL,true,-1,true)
+				draw_polyline(PackedVector2Array([p+Vector2(-6,0),p+Vector2(-2,4),p+Vector2(6,-5)]),PAPER,3,true)
 		else:
 			words("?",r.get_center(),49,INK if focus else Color("a4c6bf"),1,DISPLAY)
 	var id: int = cursor[page]
 	var got := book.finds.has(id)
 	words(Finds.NAMES[id] if got else "Souvenir %02d"%(id+1),Vector2(693,526),33,INK,0,DISPLAY)
-	words(TIP[id] if not got else Career.dollars(Finds.VALUES[id])+"   ·   Found",Vector2(693,576),25,TEAL)
+	var status := "On your vacuum" if book.mascot==id else "Found"
+	words(TIP[id] if not got else Career.dollars(Finds.VALUES[id])+"   ·   "+status,Vector2(693,576),25,TEAL)
 	var info: String = Finds.NOTES[id] if got else "Pin the question mark, then follow it with your vacuum."
 	var line := ""
 	var y := 621

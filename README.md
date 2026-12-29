@@ -33,6 +33,8 @@ The island guide shows how much sand is left and lets you pin targets. Clear **9
 
 Buy the first pair of beach boots and **hold R** to travel to the shack. After selling, tap **R** in the shop to return to the exact spot and angle you left. Walking to the shop still works as usual.
 
+On the guide's **Souvenirs** page, select any item you’ve found and choose **Clip to vacuum**. The miniature rides along on a spring, even when you change tools. Select it again to take it off.
+
 You can also catch a beach ball with the vacuum and release it to launch. Try landing one in the hotel pool.
 
 The game autosaves to the selected slot. Each of the three slots keeps its own terrain, upgrades, finds and position. A previous save is kept as a backup. Options include a toggle for the vacuum, reduced camera motion, vertical look inversion, view angle, graphics quality and separate volume controls.

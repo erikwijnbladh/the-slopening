@@ -2,6 +2,7 @@ extends Node3D
 ## Separate geometry for the rig, interchangeable intake and live analogue dial.
 
 const Art := preload("res://src/world/art.gd")
+const Mascot := preload("res://src/effects/mascot.gd")
 const Player := preload("res://src/play/player.gd")
 const REST := Vector3(0.294, -0.195, -0.502)
 const AIM := Vector3(0.064, 0.318, -0.076)
@@ -10,6 +11,7 @@ const MOUTH := Vector3(0, 0, -0.548)
 var motor: MeshInstance3D
 var nozzle: MeshInstance3D
 var needle := Node3D.new()
+var mascot := Mascot.new()
 var paint := ShaderMaterial.new()
 var elapsed := 0.0
 var speed := 0.0
@@ -34,6 +36,8 @@ func _ready() -> void:
 	for part in [motor,nozzle]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.material_override = paint
+	add_child(mascot)
+	mascot.build(paint)
 	var gauge := Node3D.new()
 	gauge.position = Vector3(0,0.079,0.047) + Vector3(0,0.762,0.648).normalized() * 0.0168
 	gauge.rotation_degrees.x = -49.61
@@ -82,6 +86,7 @@ func tick(dt: float, player: Player, active: bool, fill: float) -> void:
 	var bob := player.bob
 	var travel := player.travel
 	_angle = lerpf(_angle, clampf(motion.y * 0.007,-0.078,0.045),1.0-exp(-9.0*dt))
+	mascot.tick(dt,bob,kick,sway,sin(travel)*speed)
 	var vibration := Vector3(sin(elapsed*93.0),sin(elapsed*121.0),cos(elapsed*103.0))
 	var cycle := Vector3(sin(travel)*0.019,cos(2*travel)*0.013,cos(travel)*0.007) * speed
 	position = REST + _offset + bob * (cycle + Vector3(0,0.0034*sin(elapsed*2.1),0) + vibration * power * 0.0012)

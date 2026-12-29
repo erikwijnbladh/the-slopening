@@ -67,6 +67,8 @@ func go() -> void:
 	await physics_frame
 	var during := game.storage.read()
 	verify(during and during.career.sand_units>0 and during.volume==game.terrain.field.density,"Timed save includes an unsold bin and exact excavation")
+	verify(game.book.finds.has(0),"First excavation picks up the duck")
+	game._fit_mascot(0)
 	game.go_home(true)
 	game.enter_shop()
 	game.purchase(0)
@@ -116,6 +118,7 @@ func go() -> void:
 	await load_slot(0)
 	verify(game.book.cash==balance and game.book.levels[0]==1 and not game.book.finished,"Recover the earlier shift after finishing another")
 	verify(game.terrain.field.density==first.volume and game.ticket==first.ticket,"Terrain and return destination preserved")
+	verify(game.vacuum.mascot.visible and game.vacuum.mascot.current==0,"Restore the clip-on duck for this slot")
 	verify(game.player.position.distance_to(first.position)<.03,"Restore player pose")
 	game.pause_game()
 	choose("title")

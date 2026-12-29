@@ -51,7 +51,7 @@ const NOTES := [
 	"The shark is apparently much bigger now.",
 	"Finally, something that gets management's attention."
 ]
-const SPECIAL_COUNT := 12
+const SPECIAL_COUNT := Career.SOUVENIRS
 const BLOCK := 4.0
 const TUFT := 19
 const SIZES := [1.0,1.0,1.1,1.1,1.0,1.0,1.0,1.0,1.6,1.1,1.25,1.0,0.94,1.0,1.0,1.0,1.0,1.0,1.0,0.82]

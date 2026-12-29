@@ -19,6 +19,7 @@ const CAPACITY := [1.8, 3.2, 5.6, 9.6, 16, 28, 47, 78, 130, 220, 375, 650]
 const CADENCE := [0.38, 0.32, 0.27, 0.23, 0.19, 0.155]
 const BOOTS := ["Flip-flops", "Springs", "Air jump", "Thrusters", "Free flight"]
 const SURGE := [0.0, 1.68, 2.02, 2.45, 3.0]
+const SOUVENIRS := 12
 const FINAL_AT := 0.96
 const SAND_NAMES := ["Dry sand","Amber sand","Red sand","Black sand"]
 const RATES := [10.0,13.0,18.0,26.0]
@@ -31,6 +32,7 @@ var bonus := 0
 var sold := 0
 var sales := 0
 var finds := {}
+var mascot := -1
 var stamps := {}
 var elapsed := 0.0
 var finished := false
@@ -150,7 +152,7 @@ func to_dict() -> Dictionary:
 	return {
 		"levels": levels.duplicate(), "cash": cash, "sand_units": sand_units,
 		"sand_value": sand_value, "bonus": bonus, "sales": sales, "sold": sold,
-		"finds": finds.duplicate(), "stamps": stamps.duplicate(), "elapsed": elapsed,
+		"finds": finds.duplicate(), "mascot": mascot, "stamps": stamps.duplicate(), "elapsed": elapsed,
 		"finished": finished, "pool_shot": pool_shot, "best_load": best_load, "bursts": bursts
 	}
 
@@ -176,8 +178,11 @@ func load_dict(data: Dictionary) -> bool:
 		for id in data[key]:
 			if typeof(id) != TYPE_INT or typeof(data[key][id]) != TYPE_BOOL:
 				return false
+	var fitted = data.get("mascot",-1)
+	if typeof(fitted)!=TYPE_INT or fitted < -1 or fitted>=SOUVENIRS or (fitted>=0 and not data.finds.has(fitted)):
+		return false
 	levels.assign(ranks)
 	for key in to_dict():
 		if key != "levels":
-			set(key, data.get(key,false))
+			set(key, data.get(key,-1 if key=="mascot" else false))
 	return true

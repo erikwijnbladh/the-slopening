@@ -108,6 +108,7 @@ func _ready() -> void:
 	player.landed.connect(func(_speed: float): _step(true))
 	player.hand.add_child(vacuum)
 	vacuum.equip(book.levels[0],false)
+	vacuum.mascot.fit(book.mascot)
 	if data:
 		player.restore_pose(data)
 		ticket = data.get("ticket",{})
@@ -149,6 +150,7 @@ func _ready() -> void:
 	add_child(journal)
 	journal.hide()
 	journal.closed.connect(resume)
+	journal.fit_mascot.connect(_fit_mascot)
 	journal.moved.connect(func(): sound.play("switch",.115,1.52))
 	prefs.apply(self,true,not testing)
 	var direct := get_tree().root.has_meta("launch_beach")
@@ -432,6 +434,17 @@ func purchase(part: int) -> void:
 		sound.play("pop",.28,.6)
 		var price := book.price(part)
 		shop.feedback("Already fully upgraded" if price<0 else "Earn %s more" % Career.dollars(price-book.cash),-1)
+
+
+func _fit_mascot(id: int) -> void:
+	if id < -1 or id>=Finds.SPECIAL_COUNT or (id>=0 and not book.finds.has(id)):
+		return
+	book.mascot = id
+	vacuum.mascot.fit(id)
+	sound.play("clack",.4,1.1)
+	if id==0:
+		sound.play("duck",.29,1.24,.14)
+	save_game()
 
 
 func guide() -> void:
