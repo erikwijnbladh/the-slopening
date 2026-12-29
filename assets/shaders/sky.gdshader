@@ -26,5 +26,8 @@ void sky() {
 	float glare = max(0.0, dot(dir, normalize(sun)));
 	day += vec3(0.68,0.54,0.33) * pow(glare, 26.0);
 	day += vec3(0.68,0.61,0.43) * pow(glare, 240.0);
+	// Extend the sea past the finite wave mesh to the true horizon.
+	vec3 ocean = mix(vec3(0.084,0.411,0.628),vec3(0.485,0.758,0.866),0.77);
+	day = mix(ocean,day,smoothstep(-.0014,.0016,dir.y));
 	COLOR = mix(day, vec3(3.0,2.4,1.9), smoothstep(0.99945, 0.99962, glare));
 }

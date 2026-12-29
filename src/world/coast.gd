@@ -1,6 +1,12 @@
 extends Node3D
 ## Landmarks stay rooted on the old island floor as you remove the dune.
 const Art := preload("res://src/world/art.gd")
+const Gull := preload("res://src/world/gull.gd")
+const FLIGHT := [
+	[38.5,10.3,6.6,2.38],[36.0,12.5,6.45,2.45],[42.75,8.4,6.6,2.49],
+	[29.9,14.2,-6.85,-.68],[31.45,13.4,-7.2,-.53],
+	[52.2,5.4,6.4,1.08],[54.1,6.45,6.7,1.16]
+]
 const PALMS := [
 	[3.75,22.72,156,0.86],[8.84,27.28,-8,0.94],[10.11,26.86,108,0.63],
 	[-8.75,24.45,98,1.03],[-10.15,25.61,167,0.78],[-4.82,18.86,116,1.21],
@@ -13,6 +19,7 @@ const PALMS := [
 	[-17.86,2.52,96,0.72],[-12.6,-8.8,-18,0.93],[11.2,-12,56,1.14]
 ]
 var boats: Array[Node3D] = []
+var flock: Array[Gull] = []
 var elapsed := 0.0
 var wind: ShaderMaterial
 var short_wind: ShaderMaterial
@@ -73,6 +80,11 @@ func _ready() -> void:
 		var boat := Art.add(self,"sailboat",coord,rng.randf()*120+34,rng.randf_range(.64,.92))
 		boat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		boats.append(boat)
+	for i in FLIGHT.size():
+		var bird := Gull.new()
+		add_child(bird)
+		bird.build(i,FLIGHT[i])
+		flock.append(bird)
 
 
 func _shrub(x: float, z: float, s: float) -> void:
@@ -82,6 +94,8 @@ func _shrub(x: float, z: float, s: float) -> void:
 
 func _process(dt: float) -> void:
 	elapsed += dt
+	for gull in flock:
+		gull.fly(elapsed)
 	for i in boats.size():
 		var boat := boats[i]
 		var phase := elapsed*.86 + i*2.7

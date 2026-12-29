@@ -34,7 +34,7 @@ void fragment() {
 	float wave = noise.g * 0.28 + current.y * 0.57 + current.x * 0.15;
 	vec3 sea = mix(shoal, mid, smoothstep(0.0, 9.0, tide + 4.0 * noise.x));
 	sea = mix(sea, deep, smoothstep(6.0, 48.0, tide + 6.0 * noise.x));
-	sea += (wave - 0.5) * 0.13;
+	sea += (wave - 0.5) * 0.13 * (1.0 - smoothstep(85.0, 170.0, r));
 	sea = mix(sea, horizon, smoothstep(44.0, 210.0, r) * 0.77);
 	float roll = sin(tide * 3.42 + noise.x + TIME * 1.1) + 0.38 * noise.y;
 	float foaminess = (1.0 - smoothstep(0.35, 2.68, tide)) * smoothstep(0.81, 1.16, roll);
@@ -44,5 +44,6 @@ void fragment() {
 	vec3 glance = normalize(CAMERA_POSITION_WORLD - world);
 	float path = max(0.0, dot(normalize(sun_dir.xz), normalize(-glance.xz)));
 	float spec = smoothstep(0.63, 0.77, wave) * pow(path, 8.0);
-	ALBEDO = mix(sea, foam, min(1.0, foaminess)) + spec * vec3(1.3, 1.2, 0.8);
+	float fade = 1.0 - smoothstep(128.0, 245.0, r);
+	ALBEDO = mix(sea, foam, min(1.0, foaminess * fade)) + spec * vec3(1.3, 1.2, 0.8) * fade;
 }
