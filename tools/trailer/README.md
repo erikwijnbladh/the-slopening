@@ -51,3 +51,35 @@ terrain and debris simulation. It skips recovery time between setup shots.
 The sundae takes two preparatory cuts and the duck takes 84. Each shot in the
 film shows the final hit on the weakened sculpture. The capture fails if the
 structure falls early or the final hit fails to finish the challenge.
+
+
+## Cinematic close-ups
+
+The insert shots are staged in Blender with the same meshes as the game.
+The duck, hand tools, palms and props come from the project's GLB files.
+`stage.py` builds the set and lights it. The shots use Cycles, depth of field,
+motion blur and original camera and prop animation. For example, install
+the Blender Python module in a separate Python 3.13 environment and run
+
+```sh
+python3.13 -m venv dist/film
+. dist/film/bin/activate
+python -m pip install bpy==5.2.6
+mkdir -p dist/shoot/reels
+python tools/trailer/inserts.py duck dist/shoot/proof --test 0 34 61 --width 736 --samples 5
+for scene in duck gauge reverse
+do
+    python tools/trailer/inserts.py "$scene" dist/shoot/reels --samples 9
+done
+for scene in leaf pump bug
+do
+    python tools/trailer/hero.py "$scene" dist/shoot/reels --samples 10
+done
+python tools/trailer/hero.py mascot dist/shoot/reels --samples 12
+python tools/trailer/lagoon.py lagoon dist/shoot/reels --samples 13
+```
+
+By default each take renders at 1920 × 1080 and skips existing frames.
+Use a fresh output directory for a new version of a shot. The full sequence
+is expensive on CPU. Use `--test` with specific frame numbers to check a
+camera or lighting change before committing to the render.
