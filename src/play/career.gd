@@ -34,6 +34,7 @@ var finds := {}
 var stamps := {}
 var elapsed := 0.0
 var finished := false
+var pool_shot := false
 var best_load := 0
 var bursts := 0
 
@@ -150,7 +151,7 @@ func to_dict() -> Dictionary:
 		"levels": levels.duplicate(), "cash": cash, "sand_units": sand_units,
 		"sand_value": sand_value, "bonus": bonus, "sales": sales, "sold": sold,
 		"finds": finds.duplicate(), "stamps": stamps.duplicate(), "elapsed": elapsed,
-		"finished": finished, "best_load": best_load, "bursts": bursts
+		"finished": finished, "pool_shot": pool_shot, "best_load": best_load, "bursts": bursts
 	}
 
 
@@ -167,7 +168,7 @@ func load_dict(data: Dictionary) -> bool:
 	for key in ["sand_value","elapsed"]:
 		if typeof(data.get(key)) != TYPE_FLOAT or not is_finite(data[key]) or data[key] < 0:
 			return false
-	if typeof(data.get("finished")) != TYPE_BOOL:
+	if typeof(data.get("finished")) != TYPE_BOOL or typeof(data.get("pool_shot",false)) != TYPE_BOOL:
 		return false
 	for key in ["finds","stamps"]:
 		if not data.get(key) is Dictionary:
@@ -178,5 +179,5 @@ func load_dict(data: Dictionary) -> bool:
 	levels.assign(ranks)
 	for key in to_dict():
 		if key != "levels":
-			set(key, data[key])
+			set(key, data.get(key,false))
 	return true

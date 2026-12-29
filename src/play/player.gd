@@ -170,7 +170,7 @@ func move_player(dt: float) -> void:
 	camera.position = Vector3(sin(travel) * 0.024 * _step_amp * bob, _height - 0.15 + cos(travel * 2.0) * 0.022 * _step_amp * bob, 0.0)
 
 
-func aim(distance: float) -> Dictionary:
+func aim(distance: float, mask := 3) -> Dictionary:
 	var origin := camera.global_position
-	var ray := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_basis.z * distance, 3)
+	var ray := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_basis.z * distance, mask)
 	return get_world_3d().direct_space_state.intersect_ray(ray)

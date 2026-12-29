@@ -114,7 +114,7 @@ func _draw() -> void:
 	if waypoint>=0 and not full and returning<=0.0:
 		_waypoint()
 	# A dot stays precise at rest. The ring briefly grows with each cut.
-	var dot := GOLD if full or focus=="shop" or focus=="item" else PAPER
+	var dot := GOLD if full or focus in ["shop","item","ball","held"] else PAPER
 	draw_circle(c,4.6,SHADOW,true,-1,true)
 	draw_circle(c,2.85,dot,true,-1,true)
 	if reticle>0.02 or returning>0.0 or flash>0.0:
@@ -124,6 +124,12 @@ func _draw() -> void:
 		draw_arc(c,r,-PI*.5,ending-PI*.5,36,GOLD if returning>0.0 else PAPER,2.1,true)
 	if returning > 0:
 		_prompt("", "Returning to the shack…")
+	elif focus=="held":
+		_prompt("RT" if is_pad else "LMB","Tap to launch" if toggle else "Release to launch",GOLD,168)
+		if book.stamps.has(2) and not book.pool_shot:
+			words("Try landing it in the pool",Vector2(c.x,size.y-64),25,PAPER,1,TEXT,5)
+	elif focus=="ball" and not full:
+		_prompt("RT" if is_pad else "LMB","Catch beach ball",GOLD,110)
 	elif near_counter and (focus=="shop" or not active):
 		var value := book.appraise()
 		var label := "Sell for %s & upgrade"%Career.dollars(value) if value>0 else "Upgrades"
@@ -237,9 +243,9 @@ func _home() -> void:
 	triangle(pos+arrow*26,arrow,7,GOLD)
 
 
-func _prompt(key: String, label: String, tint := PAPER) -> void:
+func _prompt(key: String, label: String, tint := PAPER, offset := 71) -> void:
 	var w := measure(label,25)
-	var p := size * .5 + Vector2(-w*.5,71)
+	var p := size * .5 + Vector2(-w*.5,offset)
 	if not key.is_empty():
 		var span := maxf(34,measure(key,22)+18)
 		p.x -= (span+11)*.5

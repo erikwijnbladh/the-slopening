@@ -6,6 +6,7 @@ const Resort := preload("res://src/world/resort.gd")
 const Places := preload("res://src/world/locations.gd")
 const Island := preload("res://src/world/island.gd")
 const Coast := preload("res://src/world/coast.gd")
+const BeachBall := preload("res://src/world/beach_ball.gd")
 const TradingPost := preload("res://src/world/trading_post.gd")
 const Player := preload("res://src/play/player.gd")
 const Controls := preload("res://src/play/controls.gd")
@@ -30,6 +31,8 @@ var terrain := Terrain.new()
 var finds := Finds.new()
 var resort := Resort.new()
 var coast := Coast.new()
+var balls: Array[BeachBall] = []
+var held_ball: BeachBall
 var post := TradingPost.new()
 var vacuum := Vacuum.new()
 var sound := Sound.new()
@@ -93,6 +96,13 @@ func _ready() -> void:
 	resort.uncovered.connect(_on_open)
 	resort.digging.connect(hud.local_progress)
 	add_child(sound)
+	for i in BeachBall.STARTS.size():
+		var ball := BeachBall.new()
+		add_child(ball)
+		ball.build(i)
+		ball.bounced.connect(_on_bounce.bind(ball))
+		ball.dunked.connect(_on_dunk)
+		balls.append(ball)
 	add_child(player)
 	player.stepped.connect(_step)
 	player.landed.connect(func(_speed: float): _step(true))
@@ -258,6 +268,14 @@ func _physics_process(dt: float) -> void:
 	pickup_cooldown = maxf(0.0,pickup_cooldown-dt)
 	var previously_full := book.fullness()>=1.0
 	aim_and_cut(firing, surge)
+	for ball in balls:
+		if ball==held_ball:
+			var target := player.camera.global_position-player.camera.global_basis.z*1.49
+			ball.tick(dt,player,target)
+			if ball.position.distance_squared_to(target)>121.0:
+				held_ball = null
+		else:
+			ball.tick(dt,player)
 	if not previously_full and book.fullness()>=1.0:
 		sound.play("clack",.47,.85)
 		sound.play("bell",.32,1.15,.09)
@@ -271,8 +289,28 @@ func _physics_process(dt: float) -> void:
 func aim_and_cut(pressed: bool, big: bool) -> int:
 	var eye := player.camera.global_position
 	var direction := -player.camera.global_basis.z
-	var hit := player.aim(book.reach()+8.0)
+	if held_ball:
+		can_cut = false
+		hud.focus = "held"
+		if not pressed or returning>0:
+			if returning<=0:
+				held_ball.launch(direction,book.levels[Career.Part.NOZZLE])
+				sound.play("ball",.56,1.05)
+				vacuum.kick = 1.0
+				hud.flash = 1.0
+			held_ball = null
+			hud.focus = ""
+		return 0
+	var hit := player.aim(book.reach()+8.0,3 | BeachBall.LAYER)
 	var distance := INF if hit.is_empty() else eye.distance_to(hit.position)
+	if distance<=book.reach() and hit.collider is BeachBall:
+		can_cut = false
+		hud.focus = "ball"
+		if pressed and not big:
+			held_ball = hit.collider
+			hud.focus = "held"
+			sound.play("bump",.31,1.35)
+		return 0
 	var item := finds.target(eye,direction,minf(book.reach(),distance+.16),book.radius())
 	can_cut = not hit.is_empty() and hit.collider.collision_layer==Terrain.SAND_LAYER and distance<=book.reach()
 	hud.focus = ""
@@ -346,6 +384,7 @@ func _refresh_hud(dt: float) -> void:
 
 
 func go_home(remember := false) -> void:
+	held_ball = null
 	if remember and not book.finished:
 		ticket = player.pose()
 	elif not remember:
@@ -412,8 +451,7 @@ func pause_game() -> void:
 	sticky = false
 	menu.open("pause")
 	hud.hide()
-	sound.stop_tool()
-	firing = false
+	fire_stop()
 	save_game()
 	if not testing:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -533,6 +571,26 @@ func _show_receipt() -> void:
 	receipt.open(Receipt.Page.RECEIPT)
 
 
+func _on_bounce(force: float, ball: BeachBall) -> void:
+	var gain := clampf(1.0-player.position.distance_to(ball.position)/19.0,0.0,1.0)
+	if gain>.01:
+		sound.play("bump",.57*gain*force,1.25-force*.37)
+
+
+func _on_dunk() -> void:
+	sound.play("duck",.53,.81)
+	if book.pool_shot:
+		return
+	book.pool_shot = true
+	if book.finished:
+		book.cash += 250
+	else:
+		book.bonus += 250
+	hud.alert("Pool shot!   +$250",3.7)
+	sound.play("bonus",.54,1.09,.21)
+	save_game()
+
+
 func _on_find(kind: int, value: int) -> void:
 	sound.pickup(kind)
 	var rare := kind < Finds.SPECIAL_COUNT
@@ -587,6 +645,7 @@ func title() -> void:
 
 
 func fire_stop() -> void:
+	held_ball = null
 	firing = false
 	sound.stop_tool()
 

@@ -7,7 +7,7 @@ const EVENTS := [
 	"step0","step1","step2","step3","wood0","wood1","wood2","starter",
 	"spill","launch","whistle","cash","duck","clack","zip","switch",
 	"ratchet","crumble","bell","coin","bonus","pop","surge",
-	"tap0","tap1","gulp","cave"
+	"tap0","tap1","gulp","cave","ball","bump"
 ]
 var silent := AudioServer.get_driver_name()=="Dummy" and not OS.has_feature("movie")
 var sounds: Dictionary[String,AudioStream] = {}
