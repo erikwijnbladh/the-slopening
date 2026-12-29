@@ -88,3 +88,32 @@ For the last shot, `reflection.py` places a tiny striped planet, rings and a
 star field along the reflected viewing ray. Curved mirrors sit inside the
 duck's frames. The camera never sees the miniature directly. The first
 reflections arrive as the duck turns back, just before the last squeak.
+
+
+## Editing and sound
+
+Use FFmpeg and ffprobe 7.1 with libx264, libfreetype and drawtext. The
+finished 48 kHz stereo mix in `mix.m4a` includes the music, announcement,
+motor, surf, shop and destruction effects. The trailer uses an original
+score and voice made with OpenAI Sound. See `timeline.py` for the
+frame-accurate edit. There are 24 shots and 1,320 frames at 30 fps.
+
+```sh
+python3 tools/trailer/timeline.py
+python3 tools/trailer/edit.py dist/shoot --ready
+python3 tools/trailer/edit.py dist/shoot --out dist/This-Beach-Sucks-Trailer.mp4
+python3 tools/trailer/edit.py dist/shoot --preview --out dist/This-Beach-Sucks-Preview.mp4
+```
+
+The optional `--ready` step colour grades complete shots while later shots
+are still rendering. The editor keeps lossless RGB intermediates under
+`conform` in the capture folder and reuses them until the source frames
+or edit change. It checks every input and fails on missing frames when
+assembling the movie.
+
+The 1080p master and 720p preview are H.264 / AAC, with BT.709 video,
+a fast-start header, and dialogue in the lower matte. Use `--clean`
+for a version without burned-in subtitles. The editor writes matching
+English SRT and WebVTT tracks alongside either version. It checks picture
+dimensions, frame count, frame rate, duration and the sync of both streams
+before replacing the destination.

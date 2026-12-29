@@ -1,0 +1,217 @@
+"""Conform the trailer from lossless Godot and Cycles frames, then master to MP4."""
+import argparse
+import json
+from pathlib import Path
+import struct
+import subprocess
+import sys
+
+from timeline import CAPTIONS, FPS, FRAMES, HEIGHT, SCOPE, WIDTH, cuts
+
+HERE = Path(__file__).resolve().parent
+PROJECT = HERE.parents[1]
+MIX = HERE / "mix.m4a"
+TITLE = "This Beach Sucks | Leave Nothing Behind"
+FONT = "assets/fonts/BarlowSemiCondensed-Bold.ttf"
+END_PNG = b"\x00\x00\x00\x00IEND\xaeB\x60\x82"
+BASE = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", "-y"]
+# Keep the highlights golden and the water cold. Leave the enamel card colours alone.
+BEACH = (
+    "curves=interp=pchip:"
+    "r='0/.012 .20/.179 .57/.607 .82/.871 1/1':"
+    "g='0/.018 .20/.195 .60/.634 .84/.864 1/1':"
+    "b='0/.039 .22/.241 .50/.519 .80/.798 1/.985',"
+    "vibrance=intensity=.135,vignette=angle=PI/8.7"
+)
+SHOP = "vignette=angle=PI/11.2"
+TABLETOP = "vignette=angle=PI/10"
+MATTE = (f"drawbox=x=0:y=0:w=iw:h={SCOPE}:color=black:t=fill,"
+         f"drawbox=x=0:y=ih-{SCOPE}:w=iw:h={SCOPE}:color=black:t=fill")
+
+
+def run(args):
+    subprocess.run(args, cwd=PROJECT, check=True)
+
+
+def probe(path):
+    info = subprocess.check_output(
+        ["ffprobe", "-loglevel", "error", "-show_streams", "-of", "json", path])
+    return json.loads(info)["streams"]
+
+
+def check_stream(path, frames, size, audio=False):
+    """Catch missing frames, offsets introduced by concatenation and bad AAC timing."""
+    streams = probe(path)
+    video = streams[0]
+    target = frames / FPS
+    if (video["codec_name"] != "h264" or int(video["nb_frames"]) != frames
+            or (video["width"], video["height"]) != size
+            or video["avg_frame_rate"] != f"{FPS}/1"
+            or float(video["start_time"]) != 0
+            or abs(float(video["duration"]) - target) > 0.0001):
+        raise ValueError(f"{path}: {video['width']}x{video['height']} at {video['avg_frame_rate']}, "
+                         f"{video['nb_frames']} frames in {video['duration']}s. "
+                         f"Expected {frames} frames in {target:.6f}s.")
+    if audio:
+        sound = streams[1]
+        if (sound["codec_name"] != "aac" or sound["channels"] != 2
+                or sound["sample_rate"] != "48000" or float(sound["start_time"]) != 0
+                or abs(float(sound["duration"]) - target) > 0.001):
+            raise ValueError(f"{path}: wrong mix or timing")
+
+
+def ok_png(path):
+    # A running render can have an incomplete last PNG. Defer that entire cut.
+    try:
+        with path.open("rb") as file:
+            head = file.read(24)
+            if (not head.startswith(b"\x89PNG\r\n\x1a\n")
+                    or head[16:24] != struct.pack(">II", WIDTH, HEIGHT)):
+                return False
+            file.seek(-len(END_PNG), 2)
+            return file.read() == END_PNG
+    except (OSError, ValueError):
+        return False
+
+
+def sources(shot):
+    yield shot.folder, shot.slug
+    if shot.slug == "lagoon":
+        yield "titles", "title"
+
+
+def inputs(work, shot, count):
+    for folder, slug in sources(shot):
+        for i in range(shot.first, shot.first + count):
+            yield work / folder / f"{slug}-{i:04d}.png"
+
+
+def treatment(shot):
+    if shot.slug in {"buy", "second"}:
+        # Keep the actual sale, balance and cost. Cut on the button press to
+        # the card at right so the next cut can match the new tool in hand.
+        crop = "1008:567:176:8" if shot.slug == "buy" and not shot.first else "1216:684:704:62"
+        return f"crop={crop},scale={WIDTH}:{HEIGHT}:flags=lanczos,setsar=1,{SHOP}"
+    return TABLETOP if shot.folder == "reels" else BEACH
+
+
+def filters(shot):
+    graph = f"[0:v]format=rgb24,{treatment(shot)},format=rgb24"
+    if shot.slug == "lagoon":
+        graph += "[plate];[plate][1:v]overlay=shortest=1:format=rgb:alpha=straight,format=rgb24"
+    return graph + "," + MATTE + ",setsar=1[out]"
+
+
+def conform(work, folder, shot, count, threads):
+    cache = folder / f"{shot.start:04d}-{shot.slug}.mp4"
+    raw = list(inputs(work, shot, count))
+    bad = next((p for p in raw if not ok_png(p)), None)
+    if bad:
+        print(f"Waiting for a complete 1080p sequence at {bad}", flush=True)
+        return None
+    recipe = json.dumps([count, shot.first, filters(shot), [str(p) for p in raw]])
+    info = cache.with_suffix(".json")
+    latest = max(p.stat().st_mtime_ns for p in raw)
+    if (cache.exists() and cache.stat().st_mtime_ns > latest and info.is_file()
+            and info.read_text(encoding="utf-8") == recipe):
+        check_stream(cache, count, (WIDTH, HEIGHT))
+        return cache
+    print(f"Conforming {cache.name} ({count} frames)", flush=True)
+    temp = cache.with_suffix(".partial.mp4")
+    cmd = BASE + ["-filter_complex_threads", threads]
+    for subdir, slug in sources(shot):
+        cmd += ["-threads", threads, "-framerate", str(FPS), "-start_number", str(shot.first),
+                "-i", work / subdir / f"{slug}-%04d.png"]
+    run(cmd + ["-filter_complex", filters(shot), "-map", "[out]", "-an", "-frames:v", str(count),
+               "-c:v", "libx264rgb", "-preset", "ultrafast", "-crf", "0", "-g", str(FPS),
+               "-bf", "0", "-threads", threads, "-pix_fmt", "rgb24", "-video_track_timescale",
+               "30000", temp])
+    check_stream(temp, count, (WIDTH, HEIGHT))
+    temp.replace(cache)
+    info.write_text(recipe, encoding="utf-8")
+    return cache
+
+
+def subtitle_filters():
+    # The lower matte gives captions a consistent home in every lighting condition.
+    for start, stop, words in CAPTIONS:
+        yield (f"drawtext=fontfile={FONT}:text='{words}':fontsize=48:fontcolor=0xfffaeb:"
+               f"x=(w-tw)/2:y=1053:y_align=baseline:enable='between(n,{start},{stop-1})'")
+
+
+def timestamp(frame):
+    seconds, ms = divmod(round(frame * 1000 / FPS), 1000)
+    minutes, s = divmod(seconds, 60)
+    return f"00:{minutes:02d}:{s:02d}.{ms:03d}"
+
+
+def write_captions(out):
+    srt, vtt = [], ["WEBVTT\n\n"]
+    for i, (start, stop, line) in enumerate(CAPTIONS, 1):
+        span = f"{timestamp(start)} --> {timestamp(stop)}"
+        vtt.append(f"{span}\n{line}\n\n")
+        srt.append(f"{i}\n{span.replace('.', ',')}\n{line}\n\n")
+    out.with_suffix(".en.srt").write_text("".join(srt), encoding="utf-8")
+    out.with_suffix(".en.vtt").write_text("".join(vtt), encoding="utf-8")
+
+
+def master(playlist, out, threads, preview, clean):
+    temp = out.with_suffix(".partial.mp4")
+    width, height = (1280, 720) if preview else (WIDTH, HEIGHT)
+    # Specify CFR at both ends. With concat, auto sync may otherwise give
+    # the last sample zero duration, shortening the video track by a frame.
+    chain = [f"setpts=N/({FPS}*TB)", "format=rgb24"]
+    if not clean:
+        chain.extend(subtitle_filters())
+    chain += [f"fade=t=out:start_frame={FRAMES-10}:nb_frames=9",
+              f"scale={width}:{height}:flags=lanczos:out_range=tv:out_color_matrix=bt709",
+              "format=yuv420p"]
+    if preview:
+        rate = ["-crf", "20", "-maxrate", "6550k", "-bufsize", "10M", "-preset", "fast"]
+    else:
+        rate = ["-crf", "14", "-maxrate", "33M", "-bufsize", "50M", "-preset", "slow"]
+    print(f"Mastering {out.name} at {width}x{height}", flush=True)
+    run(BASE + ["-threads", threads, "-filter_threads", threads, "-f", "concat",
+                "-i", playlist, "-i", MIX, "-map", "0:v", "-map", "1:a", "-vf", ",".join(chain),
+                "-c:v", "libx264", *rate, "-r", str(FPS), "-fps_mode", "cfr", "-g", str(2 * FPS), "-threads", threads,
+                "-video_track_timescale", "30000", "-color_range", "tv", "-colorspace", "bt709",
+                "-color_trc", "bt709", "-color_primaries", "bt709", "-c:a", "copy", "-movflags",
+                "+faststart", "-metadata", f"title={TITLE}", "-metadata", "language=eng", temp])
+    check_stream(temp, FRAMES, (width, height), audio=True)
+    temp.replace(out)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("work", type=Path, help="directory containing all of the shot folders")
+    parser.add_argument("--threads", type=int, default=4, help="FFmpeg threads per stage")
+    parser.add_argument("--ready", action="store_true", help="cache complete shots and exit")
+    parser.add_argument("--out", type=Path, help="destination .mp4 (no raw files are overwritten)")
+    parser.add_argument("--clean", action="store_true", help="leave dialogue out of the picture")
+    parser.add_argument("--preview", action="store_true", help="encode the smaller 720p version")
+    args = parser.parse_args()
+    work = args.work.resolve()
+    if not args.ready and (args.out is None or args.out.suffix.lower() != ".mp4"):
+        parser.error("Pass --ready to prepare or --out name.mp4 to assemble the film")
+    if not work.is_dir() or args.threads < 1:
+        parser.error("Expected an existing work folder and at least one thread")
+    threads = str(args.threads)
+    folder = work / "conform"
+    folder.mkdir(exist_ok=True)
+    parts = [conform(work, folder, shot, stop - shot.start, threads) for shot, stop in cuts()]
+    if args.ready:
+        print(f"Ready: {sum(p is not None for p in parts)}/{len(parts)} cuts")
+        return
+    if None in parts:
+        sys.exit("Finish the missing shots above before exporting.")
+    playlist = folder / "edit.ffconcat"
+    playlist.write_text("ffconcat version 1.0\n" + "".join(f"file {p.name}\n" for p in parts))
+    out = args.out.resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    master(playlist, out, threads, args.preview, args.clean)
+    write_captions(out)
+    print(f"Exported {FRAMES} frames to {out}")
+
+
+if __name__ == "__main__":
+    main()
