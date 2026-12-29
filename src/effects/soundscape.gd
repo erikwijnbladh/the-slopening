@@ -1,13 +1,14 @@
 extends Node
 ## A small bank of real, layered sounds. Motor pitch follows the upgrades.
 ## Wind, sand and jets are faded loops so long holds have no repeating attack.
-const MUSIC := ["checkout","sunburn","low_tide"]
+const MUSIC := ["checkout","sunburn","low_tide","stratosphere"]
 const LOOPS := ["breakers","motor0","motor1","motor2","grains","rattle"]
 const EVENTS := [
 	"step0","step1","step2","step3","wood0","wood1","wood2","starter",
 	"spill","launch","whistle","cash","duck","clack","zip","switch",
 	"ratchet","crumble","bell","coin","bonus","pop","surge",
-	"tap0","tap1","gulp","cave","ball","bump"
+	"tap0","tap1","gulp","cave","ball","bump",
+	"ignition","impact","gloop","plip","magma","ice","spark","plug","shutdown"
 ]
 var silent := AudioServer.get_driver_name()=="Dummy" and not OS.has_feature("movie")
 var sounds: Dictionary[String,AudioStream] = {}
@@ -36,6 +37,9 @@ var _playing := false
 var _trinket_delay := 0.0
 var _last_step := 0
 var _tap := 0
+var _space := false
+var _mute_surf := 0.0
+var _previous_track := 0
 
 
 func _ready() -> void:
@@ -73,6 +77,20 @@ func _theme(track: int) -> void:
 	radio.play()
 
 
+func orbit(enabled: bool) -> void:
+	if _space==enabled:
+		return
+	_space = enabled
+	if silent:
+		return
+	_break = 0.0
+	if _space:
+		_previous_track = _track
+		_theme(3)
+	else:
+		_theme(_previous_track)
+
+
 func _next() -> void:
 	_break = rng.randf_range(24.0,52.0) if _playing else 3.2
 
@@ -93,7 +111,7 @@ func _process(dt: float) -> void:
 	if _break>0:
 		_break -= dt
 		if _break<=0:
-			_theme((_track+1)%MUSIC.size())
+			_theme((_track+1)%(MUSIC.size() if _space else MUSIC.size()-1))
 	_quiet = move_toward(_quiet,1.0 if _playing else 0.0,dt*1.6)
 	for i in range(_events.size()-1,-1,-1):
 		var cue: Array = _events[i]
@@ -104,7 +122,8 @@ func _process(dt: float) -> void:
 	_trinket_delay = maxf(0.0,_trinket_delay-dt)
 	var output := music * lerpf(.8,.52,_quiet)*(1.0-_power*.17)
 	radio.volume_linear = lerpf(radio.volume_linear,output,1.0-exp(-dt*2.7))
-	_blend("breakers",ambience*lerpf(.26,.64,_shore)*(1.0-_power*.28))
+	_mute_surf = move_toward(_mute_surf,1.0 if _space else 0.0,dt*1.35)
+	_blend("breakers",ambience*lerpf(.26,.64,_shore)*(1.0-_power*.28)*(1.0-_mute_surf))
 	_power = move_toward(_power,1.0 if _active else 0.0,dt*(6.4 if _active else 3.7))
 	_grains = move_toward(_grains,0.0,dt*(2.85+.44*_rpm))
 	_jet = move_toward(_jet,0.0,dt*3.1)
