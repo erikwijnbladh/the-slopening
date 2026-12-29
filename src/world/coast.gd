@@ -18,6 +18,7 @@ const PALMS := [
 	[26.0,7.36,88,0.94],[23.74,9.7,124,1.08],[2.5,12.7,-63,0.92],
 	[-17.86,2.52,96,0.72],[-12.6,-8.8,-18,0.93],[11.2,-12,56,1.14]
 ]
+var outer_only := false
 var boats: Array[Node3D] = []
 var flock: Array[Gull] = []
 var elapsed := 0.0
@@ -28,16 +29,18 @@ var short_wind: ShaderMaterial
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 360128
-	wind = Art.paint.duplicate() as ShaderMaterial
+	wind = Art.material().duplicate() as ShaderMaterial
 	wind.set_shader_parameter("wind",0.185)
 	wind.set_shader_parameter("bend_start",3.9)
-	short_wind = Art.paint.duplicate() as ShaderMaterial
+	short_wind = Art.material().duplicate() as ShaderMaterial
 	short_wind.set_shader_parameter("wind",0.078)
 	short_wind.set_shader_parameter("bend_start",0.063)
 	var trunks := StaticBody3D.new()
 	add_child(trunks)
 	for p in PALMS:
 		var at := Vector3(p[0],-0.18,p[1])
+		if outer_only and at.length_squared()<22.5*22.5:
+			continue
 		var palm := Art.add(self,"palm",at,p[2],p[3])
 		palm.material_override = wind
 		var shape := CollisionShape3D.new()
@@ -50,9 +53,10 @@ func _ready() -> void:
 		trunks.add_child(shape)
 		if rng.randf()<0.77:
 			_shrub(at.x+0.14,at.z+0.1,rng.randf_range(.8,1.28))
-	_shrub(3.88,23.01,1.18)
-	_shrub(7.84,27.69,1.20)
-	_shrub(2.99,22.62,0.91)
+	if not outer_only:
+		_shrub(3.88,23.01,1.18)
+		_shrub(7.84,27.69,1.20)
+		_shrub(2.99,22.62,0.91)
 	for i in 117:
 		var a := rng.randf()*TAU
 		var r := rng.randf_range(26.0,29.3)

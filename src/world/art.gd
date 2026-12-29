@@ -14,15 +14,19 @@ static func mesh(key: String) -> Mesh:
 	return _meshes[key]
 
 
-static func add(parent: Node3D, key: String, at := Vector3.ZERO, yaw := 0.0, size := 1.0) -> MeshInstance3D:
+static func material() -> ShaderMaterial:
 	if not paint:
 		paint = ShaderMaterial.new()
 		paint.shader = preload("res://assets/shaders/paint.gdshader")
 		paint.set_shader_parameter("noise_tex", preload("res://assets/noise.png"))
+	return paint
+
+
+static func add(parent: Node3D, key: String, at := Vector3.ZERO, yaw := 0.0, size := 1.0) -> MeshInstance3D:
 	var model := MeshInstance3D.new()
 	model.name = key
 	model.mesh = mesh(key)
-	model.material_override = paint
+	model.material_override = material()
 	model.position = at
 	model.rotation_degrees.y = yaw
 	model.scale = size * Vector3.ONE

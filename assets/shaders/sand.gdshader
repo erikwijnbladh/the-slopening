@@ -8,6 +8,8 @@ uniform vec3 coral : source_color = vec3(0.745, 0.385, 0.247);
 uniform vec3 dark : source_color = vec3(0.405, 0.238, 0.228);
 // North-to-south collection wave, enabled only for the last sweep.
 uniform float sweep_z = -100.0;
+#include "res://assets/shaders/colored_sand.gdshaderinc"
+
 varying vec3 pos;
 varying vec3 norm;
 
@@ -36,6 +38,7 @@ void fragment() {
 	vec3 sand = mix(crust, amber, smoothstep(0.068, 0.467, depth));
 	sand = mix(sand, coral, smoothstep(2.4, 3.6, depth));
 	sand = mix(sand, dark, smoothstep(6.6, 8.5, depth));
+	if (sculpture > 0) sand = pigment(pos,small.r);
 	sand *= 1.0 + (large.r - 0.5) * 0.17 + (large.g - 0.5) * 0.09 + (grain.g - 0.5) * 0.052;
 	sand *= 1.0 + bands * (1.0 - wind) + sin(ripple) * wind * (0.006 + 0.026 * small.r);
 	sand *= 1.0 + (grain.b - 0.5) * 0.14 - 0.20 * smoothstep(0.81, 0.96, grain.b);

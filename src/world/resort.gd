@@ -21,7 +21,7 @@ var flags: Material
 func build(career: Career, volume: Sand) -> void:
 	field = volume
 	book = career
-	flags = Art.paint.duplicate()
+	flags = Art.material().duplicate()
 	flags.set_shader_parameter("flag",true)
 	progress.resize(Places.POSITIONS.size())
 	for i in Places.POSITIONS.size():

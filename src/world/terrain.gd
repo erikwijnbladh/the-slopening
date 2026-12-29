@@ -15,9 +15,14 @@ var _outputs: Array[Array] = []
 var _snapshot := PackedByteArray()
 
 
-func build(saved := PackedByteArray()) -> bool:
+func prepare(sculpture := 0) -> void:
 	material.shader = preload("res://assets/shaders/sand.gdshader")
 	material.set_shader_parameter("noise_tex", preload("res://assets/noise.png"))
+	material.set_shader_parameter("sculpture",sculpture)
+
+
+func build(saved := PackedByteArray()) -> bool:
+	prepare()
 	field.generate()
 	if not saved.is_empty() and not field.restore(saved):
 		return false
