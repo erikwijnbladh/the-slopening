@@ -38,7 +38,8 @@ static func height(x: float, z: float) -> float:
 	h += 0.28 * sin(z * 0.8 - x * 0.43 + 0.7 * sin(x * 0.72)) + 0.15 * sin(x * 1.35 + z * 0.25)
 	h = minf(h, edge * 0.49)
 	var cutout := Vector2(maxf(absf(x - 6.8) - 4.5, 0.0), maxf(22.0 - z, 0.0)).length()
-	return maxf(0.0, minf(h, cutout * 0.72))
+	var t := minf(1.0, absf(h - cutout * 0.72) / 1.15)
+	return maxf(0.0, minf(h, cutout * 0.72) - 0.2875 * (1.0 - t) * (1.0 - t))
 
 
 func generate() -> void:
