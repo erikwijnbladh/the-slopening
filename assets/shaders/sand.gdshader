@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 crust : source_color = vec3(0.935, 0.797, 0.568);
@@ -18,7 +18,8 @@ void vertex() {
 		float push = smoothstep(0.0, 3.75, sweep_z - VERTEX.z);
 		VERTEX.y = mix(VERTEX.y, -0.75, push);
 	}
-	pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// Meshes use island coordinates. Keep strata on each falling piece.
+	pos = VERTEX;
 	norm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
@@ -45,7 +46,8 @@ void fragment() {
 	vec3 bump = vec3(grain.g - 0.5, grain.b - 0.5, grain.r - 0.5) * 0.16;
 	bump += vec3(-0.016,0.0,-0.055) * cos(ripple) * wind;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump, 0.0)).xyz);
-	ALBEDO = sand;
+	// Crumbling pieces can turn their darker underside toward the camera.
+	ALBEDO = FRONT_FACING ? sand : sand * 0.72;
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.16;
 }

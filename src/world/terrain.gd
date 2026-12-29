@@ -55,6 +55,38 @@ func finish() -> int:
 	return field.clear_remaining()
 
 
+## Hand off the render meshes of wholly unsupported chunks. Partial chunks
+## still need a rebuild and are represented by the smaller clumps instead.
+func detach() -> Array[Mesh]:
+	if _batch>=0:
+		_commit()
+	var pieces: Array[Mesh] = []
+	for key in field.dirty.keys():
+		if not chunks.has(key) or not _vacated(key):
+			continue
+		var body := chunks[key]
+		pieces.append((body.get_child(0) as MeshInstance3D).mesh)
+		_retire(body)
+		chunks.erase(key)
+		field.dirty.erase(key)
+	return pieces
+
+
+func _vacated(key: Vector3i) -> bool:
+	# Include the one-sample skirt read by surface nets at the chunk edges.
+	var bottom := maxi(0,key.y-1)
+	var mask := ((1<<(key.y+Sand.SIDE+1))-1) & ~((1<<bottom)-1)
+	var found := false
+	for z in range(key.z-1,key.z+Sand.SIDE+1):
+		var index := (z+1)*Sand.ROW+key.x
+		for i in range(index,index+Sand.SIDE+2):
+			if field.columns[i]&mask:
+				return false
+			if not found and field.fallen.get(i,0)&mask:
+				found = true
+	return found
+
+
 func _retire(chunk: StaticBody3D) -> void:
 	# queue_free runs at frame end. Neither the renderer nor another
 	# physics step should see the old wall in the meantime.

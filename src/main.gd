@@ -361,7 +361,7 @@ func aim_and_cut(pressed: bool, big: bool) -> int:
 			resort.after_cut(center,90.0)
 			var cave_in := terrain.field.fallen_units * Terrain.Sand.PER_UNIT
 			if cave_in >= .16:
-				stream.cave_in(terrain.field)
+				stream.cave_in(terrain.field,terrain)
 			if cave_in >= .45:
 				hud.pickup("Cave-in   +%.1f m³" % cave_in,true)
 		else:
@@ -396,6 +396,7 @@ func _refresh_hud(dt: float) -> void:
 
 
 func go_home(remember := false) -> void:
+	stream.reset()
 	held_ball = null
 	if remember and not book.finished:
 		ticket = player.pose()

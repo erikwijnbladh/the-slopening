@@ -208,7 +208,9 @@ func _hud() -> void:
 	if fall_time>0:
 		words("Cave-in   ·   %.1f m³"%fall,Vector2(c.x,68),33,GOLD,1,TEXT,6,INK)
 	if won:
-		words("ALL CLEAR!",c-Vector2(0,103),79,GOLD,1,DISPLAY,9,INK)
+		# Leave the center of the screen clear while the last supports fall.
+		if fall_time<=.94:
+			words("ALL CLEAR!",c-Vector2(0,103),79,GOLD,1,DISPLAY,9,INK)
 		return
 	draw_circle(c,4.6,SHADOW,true,-1,true)
 	draw_circle(c,2.85,PAPER,true,-1,true)

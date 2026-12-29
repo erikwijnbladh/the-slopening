@@ -113,11 +113,14 @@ func go() -> void:
 		await physics_frame
 	verify(board.surges==0 and board.won and board.scoops==3 and board.largest>2000,"The dish collapses after three surges")
 	verify(book.records==[0,3,0] and book.cash==cash,"Only the best score is banked")
+	verify(park.stream.debris.pieces.size()>18 and park.camera.current,"The last shot catches the whole collapsing sundae in view")
+	verify(park.terrain.chunks.is_empty(),"Falling pieces leave no stale colliders")
 	if not board.won:
 		quit(1)
 		return
 	park._physics_process(2.1)
 	verify(board.page==Board.Page.RESULT and board.record,"New best screen")
+	verify(park.stream.debris.pieces.is_empty(),"Every piece reaches the intake")
 	tap("ui_accept")
 	verify(park.terrain.field.cleared()==0 and board.surges==3 and not board.won,"Play again")
 	tap("pause")

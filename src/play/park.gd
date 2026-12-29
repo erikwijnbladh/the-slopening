@@ -85,6 +85,7 @@ func _pour() -> void:
 	piece = board.slot
 	terrain.field = CASTS[piece].pour()
 	terrain.prepare(piece+1)
+	stream.sculpture = piece+1
 	var angle := deg_to_rad([24,-6,32][piece])
 	var distance: float = [46,52,47][piece]
 	camera.position = Vector3(sin(angle)*distance,17,cos(angle)*distance)
@@ -103,6 +104,7 @@ func _capture(on: bool) -> void:
 
 func gallery() -> void:
 	_capture(false)
+	camera.h_offset = -11.2
 	camera.make_current()
 	vacuum.hide()
 	player.light.hide()
@@ -116,8 +118,7 @@ func start() -> void:
 		return
 	_pour()
 	terrain.flush()
-	stream.grains.clear()
-	stream.multimesh.visible_instance_count = 0
+	stream.reset()
 	stream.show()
 	vacuum.show()
 	vacuum.kick = 0.0
@@ -247,7 +248,7 @@ func cut(press: bool, surge: bool) -> int:
 		board.surges -= 1
 	var drop := field.fallen_units*Terrain.Sand.PER_UNIT
 	if drop>.16:
-		stream.cave_in(field)
+		stream.cave_in(field,terrain)
 	if drop>1.0:
 		board.fall = drop
 		board.fall_time = 1.9
@@ -267,6 +268,12 @@ func cut(press: bool, surge: bool) -> int:
 func _win() -> void:
 	board.won = true
 	celebration = 1.95
+	if stream.debris.pieces.size()>18 and player.bob>=1.0:
+		# Let the player see the whole prize fall after the winning cut.
+		camera.h_offset = 0
+		camera.make_current()
+		vacuum.hide()
+		player.light.hide()
 	sound.stop_tool()
 	sound.play("bell",.63,1.12,.09)
 	sound.play("bonus",.53,1.08,.42)

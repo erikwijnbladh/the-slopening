@@ -3,10 +3,14 @@ extends MultiMeshInstance3D
 ## mouth of the tool. They keep travelling for a beat after the trigger lifts.
 const Career := preload("res://src/play/career.gd")
 const Sand := preload("res://src/world/sand.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const Debris := preload("res://src/effects/falling_sand.gd")
 const LIMIT := 780
 const SANDS := [Color("efc77a"),Color("e99c57"),Color("d87c4b"),Color("915043")]
 var rng := RandomNumberGenerator.new()
 var grains: Array[Chip] = []
+var debris := Debris.new()
+var sculpture := 0
 
 
 class Chip:
@@ -26,6 +30,7 @@ class Chip:
 
 
 func _ready() -> void:
+	add_child(debris)
 	rng.randomize()
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -47,9 +52,33 @@ func _ready() -> void:
 	custom_aabb = AABB(Vector3(-48,-12,-48),Vector3(96,64,96))
 
 
+func reset() -> void:
+	grains.clear()
+	multimesh.visible_instance_count = 0
+	debris.clear()
+
+
+func _pigment(at: Vector3, depth: float) -> Color:
+	match sculpture:
+		1:
+			return Color("e75732") if at.y>13.65 else SANDS[0]
+		2:
+			if at.y<7.7:
+				return Color("fa5042") if at.y<1.28 or at.y>7.06 else Color("35a6b0")
+			if at.y>15.5:
+				return Color("fff9e2")
+			return Color("2edda3") if at.x< -5.15 else (Color("ff77a1") if at.x<5.15 else Color("e18039"))
+		3:
+			if at.y<5.26 and Vector2(at.x,at.z).length()>8.72:
+				return Color("fc523a") if sin(atan2(at.z,at.x)*8.0+.2)<0 else Color("fff1cb")
+			return Color("fb6c21") if at.z>10.33 else Color("ffcb1e")
+		_:
+			return SANDS[Career.grade(depth)]
+
+
 func burst(center: Vector3, normal: Vector3, radius: float, depth: float, big: bool) -> void:
 	var count := mini(LIMIT-grains.size(),int(89+radius*54) if not big else 390)
-	var base: Color = SANDS[Career.grade(depth)]
+	var base := _pigment(center,depth)
 	var right := normal.cross(Vector3.UP if absf(normal.y)<0.89 else Vector3.FORWARD).normalized()
 	for i in count:
 		var chip := Chip.new()
@@ -81,7 +110,9 @@ func burst(center: Vector3, normal: Vector3, radius: float, depth: float, big: b
 
 ## Large clumps start at the actual disconnected spans, drop under their
 ## own weight, then get caught in the stream. Bound the work on huge shelves.
-func cave_in(field: Sand) -> void:
+func cave_in(field: Sand, terrain: Terrain = null) -> void:
+	if terrain and field.fallen_units*Sand.PER_UNIT>=35.0:
+		debris.scatter(terrain.detach(),rng)
 	var cols := field.fallen.keys()
 	var n := mini(172,mini(LIMIT-grains.size(),int(2.6*field.fallen_units/255.0)))
 	if cols.is_empty() or n<2:
@@ -108,11 +139,12 @@ func cave_in(field: Sand) -> void:
 		g.speed = rng.randf_range(1.05,1.86)
 		g.turn = Basis.from_euler(Vector3(g.angle,g.spin,g.age))
 		g.drop = minf(g.start.y*.72,rng.randf_range(.6,2.4))
-		g.color = SANDS[Career.grade(field.initial_height(g.start)-g.start.y)]
+		g.color = _pigment(g.start,field.initial_height(g.start)-g.start.y)
 		grains.append(g)
 
 
 func tick(dt: float, destination: Vector3) -> void:
+	debris.tick(dt,destination)
 	var index := 0
 	for i in range(grains.size()-1,-1,-1):
 		var g := grains[i]
