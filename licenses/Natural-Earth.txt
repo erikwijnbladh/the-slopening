@@ -1,0 +1,16 @@
+Made with Natural Earth. Free vector and raster map data at naturalearthdata.com.
+The geographic outlines of Earth's land and lakes are in the public domain.
+
+https://www.naturalearthdata.com/about/terms-of-use/
+
+1:110m land, version 4.1.0
+https://naturalearth.s3.amazonaws.com/110m_physical/ne_110m_land.zip
+SHA-256 1926c621afd6ac67c3f36639bb1236134a48d82226dc675d3e3df53d02d2a3de
+
+1:110m lakes, version 5.0.0
+https://naturalearth.s3.amazonaws.com/110m_physical/ne_110m_lakes.zip
+SHA-256 f2eed3c738a93010770acb0ba44273ea6a83b053641588bc902d9d6fd1cdafcb
+
+The tools/art/earth scripts combine both polygon sets into a signed
+distance field. The terrain, ice and climate styling are artistic
+approximations for the game.
