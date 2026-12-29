@@ -12,7 +12,7 @@ The hotel is missing. The ice cream cart is missing. You have a handheld vacuum,
 
 **Start with a little hole.** Suck a tunnel straight through a dune, skim the surface for loose change or pull the floor out from under a whole shelf of sand. Every hole you dig stays there.
 
-**Spend it all at the shack.** A wider nozzle takes a bigger bite. A stronger motor lets you reach the good stuff. Upgrade your boots and zip straight back to the exact hole you left. Eventually you can fly over the beach and swallow a dune in one gulp.
+**Spend it all at the shack.** A wider nozzle takes a bigger bite. A stronger motor lets you reach the good stuff. Pick a part to save for and watch your next upgrade get closer with every scoop. Upgrade your boots and zip straight back to the exact hole you left. Eventually you can fly over the beach and swallow a dune in one gulp.
 
 **Reopen the resort.** Follow the tips of umbrellas and the signs sticking out of the sand. Find six buried landmarks, track down twelve lost souvenirs and try to get a beach ball into the pool. You can even clip your favourite souvenir onto your vacuum.
 

@@ -33,6 +33,14 @@ def run_godot(exe, *args):
             print(line)
 
 
+def version():
+    project = (ROOT / "project.godot").read_text(encoding="utf-8")
+    match = re.search(r'^config/version="([^"]+)"$', project, re.MULTILINE)
+    if not match:
+        raise ValueError("Missing version in project.godot")
+    return match.group(1)
+
+
 def guide():
     """Format the player section as a plain-text handout with aligned controls."""
     source = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -68,7 +76,7 @@ def player_notes(target):
         "Linux": "The Linux build targets x86-64 with OpenGL 3.3 support.",
         "macOS": "The Mac playtest has an ad-hoc signature and is not notarized.",
     }
-    return ("THIS BEACH SUCKS\n\n" + launch[target] + "\n" + signing[target] +
+    return (f"THIS BEACH SUCKS   ·   Playtest {version()}\n\n" + launch[target] + "\n" + signing[target] +
             "\n\n" + guide() + "Engine and font notices are in the licenses folder.\n")
 
 

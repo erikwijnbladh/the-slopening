@@ -33,11 +33,13 @@ class Playtest(unittest.TestCase):
                     self.assertEqual({f for f in files if "/" not in f},
                                      {exe.name, "ThisBeachSucks.pck", "Play.txt"})
                     self.assertEqual(len([f for f in files if f.startswith("licenses/")]), 4)
-                    self.assertIn(exe.name, z.read(name + "/Play.txt").decode())
+                    notes = z.read(name + "/Play.txt").decode()
+                    self.assertIn(exe.name, notes)
+                    self.assertIn("Playtest " + package.version(), notes)
 
     def test_standalone_player_guide(self):
         guide = package.guide()
-        for wanted in ("Sculpture park".upper(), "Left mouse", "Rebind keys", "96%"):
+        for wanted in ("Sculpture park".upper(), "Left mouse", "Rebind keys", "Track price", "96%"):
             self.assertIn(wanted, guide)
         for markup in ("##", "**", "|", "## Development"):
             self.assertNotIn(markup, guide)

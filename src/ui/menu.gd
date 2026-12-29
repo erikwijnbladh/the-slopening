@@ -410,6 +410,7 @@ func _slots(p: Vector2) -> void:
 func _credits(p: Vector2) -> void:
 	words("THIS BEACH SUCKS",p+Vector2(394,162),55,INK,1,DISPLAY)
 	words("A very small business on a very sandy island",p+Vector2(394,229),25,TEAL,1)
+	words("Version "+ProjectSettings.get_setting("application/config/version"),p+Vector2(394,269),20,TEAL,1)
 	var lines := ["Made with Godot Engine 4.7 and Blender",
 		"Original 3D models and procedural materials",
 		"Music and sound effects created with OpenAI Sound",
