@@ -5,7 +5,6 @@ signal closed
 signal best_changed
 
 const Career := preload("res://src/play/career.gd")
-const Controls := preload("res://src/play/controls.gd")
 const Coast := preload("res://src/world/coast.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Player := preload("res://src/play/player.gd")
@@ -25,7 +24,6 @@ var stream := Suction.new()
 var board := Board.new()
 var camera := Camera3D.new()
 var sound: Sound
-var controls := Controls.new()
 var gear := Career.new()
 var testing := false
 var piece := -1
@@ -169,8 +167,6 @@ func handle(e: InputEvent, is_pad: bool) -> void:
 		board.is_pad = is_pad
 		board.queue_redraw()
 	if board.page!=Board.Page.PLAY:
-		if e is InputEventJoypadMotion and not controls.ui_axis(e):
-			return
 		board.handle(e)
 		return
 	if e.is_action_pressed("pause"):

@@ -87,6 +87,21 @@ func go() -> void:
 	click("back")
 	click("new")
 	verify(game.mode==Game.Mode.BEACH and game.player.camera.current,"Enter first person")
+	move.axis_value = 0
+	game._input(move)
+	key(KEY_ESCAPE)
+	move.axis_value = .83
+	game._input(move)
+	verify(menu.selection==1,"A stick released on the beach can select the next menu row")
+	key(KEY_ESCAPE)
+	move.axis_value = -.92
+	game._input(move)
+	key(KEY_ESCAPE)
+	game._input(move)
+	verify(menu.selection==0,"A stick held while pausing does not move the cursor")
+	move.axis_value = 0
+	game._input(move)
+	key(KEY_ESCAPE)
 	key(KEY_TAB)
 	verify(game.mode==Game.Mode.JOURNAL and game.journal.visible,"Open island guide")
 	key(KEY_Q)

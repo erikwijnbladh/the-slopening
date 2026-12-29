@@ -202,8 +202,13 @@ func _input(e: InputEvent) -> void:
 		hud.is_pad = true
 	elif e is InputEventMouseButton or (e is InputEventMouseMotion and e.relative.length_squared()>0.0) or e is InputEventKey:
 		hud.is_pad = false
-	if e is InputEventJoypadMotion and mode not in [Mode.BEACH,Mode.PARK] and not controls.ui_axis(e):
-		return
+	if e is InputEventJoypadMotion:
+		# Track tilts even during play. A release there should rearm menu
+		# navigation, while a held stick should never choose a new row.
+		var step := controls.ui_axis(e)
+		var playing := mode==Mode.BEACH or (mode==Mode.PARK and park.board.page==Park.Board.Page.PLAY)
+		if not playing and not step:
+			return
 	shop.is_pad = hud.is_pad
 	menu.is_pad = hud.is_pad
 	journal.is_pad = hud.is_pad
