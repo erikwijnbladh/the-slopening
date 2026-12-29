@@ -1,0 +1,13 @@
+.godot/
+.import/
+export_credentials.cfg
+build/
+dist/
+*.tmp
+*.log
+*.pck
+*.zip
+.DS_Store
+.vscode/
+.idea/
+__pycache__/

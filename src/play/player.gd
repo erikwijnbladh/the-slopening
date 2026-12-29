@@ -1,0 +1,128 @@
+extends CharacterBody3D
+
+signal stepped
+signal landed(speed: float)
+
+const STAND := 1.80
+const LOW := 1.15
+const WIDTH := 0.31
+const SPAWN := Vector3(-0.45, 0.15, 27.8)
+var camera := Camera3D.new()
+var light := SpotLight3D.new()
+var collider := CollisionShape3D.new()
+var sensitivity := 1.0
+var invert_y := false
+var bob := 1.0
+var move_speed := 4.65
+var jump_speed := 6.6
+var travel := 0.0
+var crouched := false
+var _air := 0.0
+var _jump_buffer := 0.0
+var _height := STAND
+var _pitch := 0.0
+var _step := 0
+var _step_amp := 0.0
+
+
+func _ready() -> void:
+	collision_layer = 4
+	collision_mask = 3
+	floor_max_angle = deg_to_rad(52)
+	floor_snap_length = 0.46
+	floor_constant_speed = true
+	var shape := CapsuleShape3D.new()
+	shape.radius = WIDTH
+	shape.height = STAND
+	collider.shape = shape
+	collider.position.y = STAND * 0.5
+	add_child(collider)
+	camera.fov = 73.0
+	camera.near = 0.035
+	camera.far = 450.0
+	camera.position.y = STAND - 0.15
+	camera.current = true
+	add_child(camera)
+	light.position.y = -0.07
+	light.spot_range = 13.0
+	light.spot_angle = 33.0
+	light.spot_angle_attenuation = 0.85
+	light.light_energy = 3.2
+	light.light_color = Color("fff3dc")
+	light.visible = false
+	camera.add_child(light)
+	warp(SPAWN, -29, -21)
+
+
+func warp(to: Vector3, yaw: float, pitch: float) -> void:
+	position = to
+	velocity = Vector3.ZERO
+	rotation.y = deg_to_rad(yaw)
+	_pitch = deg_to_rad(pitch)
+	camera.rotation.x = _pitch
+	_air = 0.0
+	_jump_buffer = 0.0
+
+
+func look(delta: Vector2) -> void:
+	rotation.y -= delta.x
+	_pitch = clampf(_pitch - delta.y * (-1 if invert_y else 1), -1.55, 1.55)
+	camera.rotation.x = _pitch
+
+
+func move_player(dt: float) -> void:
+	if Input.is_action_just_pressed("light"):
+		light.visible = not light.visible
+	if Input.get_connected_joypads().size():
+		var id := Input.get_connected_joypads()[0]
+		var stick := Vector2(Input.get_joy_axis(id,JOY_AXIS_RIGHT_X), Input.get_joy_axis(id,JOY_AXIS_RIGHT_Y))
+		if stick.length() > 0.16:
+			look(stick.normalized() * pow(minf(1.0,(stick.length()-0.16)/0.84),1.6) * sensitivity * dt * 3.35)
+	var wants_low := Input.is_action_pressed("crouch")
+	if not wants_low and crouched:
+		wants_low = test_move(global_transform, Vector3.UP * (STAND - LOW))
+	if wants_low != crouched:
+		crouched = wants_low
+		var h := LOW if crouched else STAND
+		(collider.shape as CapsuleShape3D).height = h
+		collider.position.y = h * 0.5
+	_height = move_toward(_height, LOW if crouched else STAND, dt * 5.3)
+	var input := Input.get_vector("left", "right", "forward", "back")
+	var speed := move_speed * (0.52 if crouched else (1.55 if Input.is_action_pressed("sprint") else 1.0))
+	var desired := transform.basis * Vector3(input.x, 0, input.y) * speed
+	var accel := dt * (39.0 if is_on_floor() else 14.0)
+	velocity.x = move_toward(velocity.x, desired.x, accel)
+	velocity.z = move_toward(velocity.z, desired.z, accel)
+	_air = 0.0 if is_on_floor() else _air + dt
+	_jump_buffer = 0.13 if Input.is_action_just_pressed("jump") else _jump_buffer - dt
+	if _jump_buffer > 0.0 and _air < 0.12:
+		velocity.y = jump_speed
+		_air = 1.0
+		_jump_buffer = 0.0
+	else:
+		velocity.y = maxf(velocity.y - 20.0 * dt, -31.0)
+	var was_falling := -velocity.y
+	move_and_slide()
+	var dist := Vector2(position.x, position.z)
+	if dist.length() > 31.7:
+		dist = dist.limit_length(31.7)
+		position.x = dist.x
+		position.z = dist.y
+	if position.y < -2.0:
+		warp(SPAWN, -29, -21)
+	var walking := is_on_floor() and input.length_squared() > 0.04
+	if walking:
+		travel += get_position_delta().length() * 1.86
+		if floori(travel / PI) != _step:
+			_step = floori(travel / PI)
+			stepped.emit()
+	if was_falling > 6 and is_on_floor():
+		landed.emit(was_falling)
+	_step_amp = move_toward(_step_amp, 1.0 if walking else 0.0, dt * 7.5)
+	camera.position = Vector3(sin(travel) * 0.024 * _step_amp * bob, _height - 0.15 + cos(travel * 2.0) * 0.022 * _step_amp * bob, 0.0)
+
+
+func aim(distance: float) -> Dictionary:
+	var origin := camera.global_position
+	var ray := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_basis.z * distance, 3)
+	return get_world_3d().direct_space_state.intersect_ray(ray)
