@@ -2,7 +2,7 @@
 
 You have a pocket vacuum. Someone has buried an entire holiday resort in sand. Fortunately the little shack by the water will pay for every scoop.
 
-![Starting on the beach with the Crumb Catcher](docs/first-look.png)
+![Pulling a rubber duck out of the first dune with the Crumb Catcher](docs/first-look.png)
 
 ## Play the development build
 

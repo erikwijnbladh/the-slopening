@@ -19,7 +19,8 @@ The hotel is missing. The ice cream cart is missing. You have a handheld vacuum,
 - 33 upgrades across five equipment lines
 - A map that changes as you dig
 - Three bonus sand sculptures to bring down in as few scoops as possible
-- Three autosaving beaches
+- Three independent autosave slots
+- Keyboard remapping, controller support and adjustable camera motion
 - Single player, offline, at your own pace
 
 ## Page settings to review
