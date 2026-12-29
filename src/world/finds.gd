@@ -156,6 +156,33 @@ func _show_if_exposed(id: int) -> void:
 		_model(id)
 
 
+## A shell lying on the boardwalk may have no sand left behind it. The
+## main crosshair ray also limits the pickup reach at the first solid wall.
+func target(origin: Vector3, direction: Vector3, reach: float, width: float) -> int:
+	var best := -1
+	var closest := reach+.01
+	var tolerance := minf(.48,.12+.28*width)
+	for id in shown:
+		if kinds[id]==TUFT:
+			continue
+		var v := positions[id]-origin
+		var distance := direction.dot(v)
+		if distance<=.02 or distance>=closest:
+			continue
+		if (v-distance*direction).length_squared()>tolerance*tolerance:
+			continue
+		if surface[id]==0 and field.value_at(positions[id])>189:
+			continue
+		best = id
+		closest = distance
+	return best
+
+
+func take_visible(id: int) -> void:
+	if shown.has(id) and not book.finds.has(id):
+		_take(id)
+
+
 func sweep(point: Vector3, radius: float) -> void:
 	var extent := radius+.57
 	var lo := Vector3i(((point-Vector3.ONE*extent)/BLOCK).floor())
@@ -188,7 +215,6 @@ func collapsed() -> void:
 func _take(id: int) -> void:
 	var kind := kinds[id]
 	book.finds[id] = true
-	
 	if kind != TUFT:
 		book.bonus += VALUES[kind]
 		picked_up.emit(kind,VALUES[kind])

@@ -91,6 +91,21 @@ func go() -> void:
 	for suffix in ["",".bak",".tmp"]:
 		if FileAccess.file_exists(slot.path+suffix):
 			DirAccess.remove_absolute(slot.path+suffix)
+	# Bare ground should still allow direct pickup, with walls occluding it.
+	game.go_home()
+	var origin: Vector3 = p.camera.global_position
+	var ray: Vector3 = -p.camera.global_basis.z
+	var barrier = p.aim(8.0)
+	verify(barrier.get("collider")==game.post,"Return faces trading post")
+	var front: int = game.finds.positions.size()
+	game.finds._place(origin+ray*.9,14,true,Vector3.ZERO)
+	game.finds._place(origin+ray*3.4,14,true,Vector3.ZERO)
+	game.finds.update_nearby(p.position,true)
+	verify(game.aim_and_cut(true,false)==0 and book.finds.has(front),"Collect an exposed coin over bare ground")
+	verify(book.bonus==4 and book.sand_units==0,"Credit just the coin")
+	game.pickup_cooldown = 0.0
+	game.aim_and_cut(true,false)
+	verify(not book.finds.has(front+1) and book.bonus==4,"Cannot pull a coin through the shop")
 	print("First trip: ",failed," failures.")
 	game.set_physics_process(false)
 	game.sound.silence()

@@ -48,6 +48,7 @@ var storage := Storage.new()
 var testing := false
 var mode := Mode.BEACH
 var cooldown := 0.0
+var pickup_cooldown := 0.0
 var charge := 1.0
 var can_cut := false
 var firing := false
@@ -227,6 +228,7 @@ func _physics_process(dt: float) -> void:
 	firing = (press or surge) and book.fullness()<1.0 and returning<=0.0 and not book.finished
 	charge = minf(1.0,charge+dt/(10.0-book.levels[Career.Part.PULSE]))
 	cooldown = maxf(0.0,cooldown-dt)
+	pickup_cooldown = maxf(0.0,pickup_cooldown-dt)
 	var previously_full := book.fullness()>=1.0
 	aim_and_cut(firing, surge)
 	if not previously_full and book.fullness()>=1.0:
@@ -240,23 +242,29 @@ func _physics_process(dt: float) -> void:
 
 
 func aim_and_cut(pressed: bool, big: bool) -> int:
+	var eye := player.camera.global_position
+	var direction := -player.camera.global_basis.z
 	var hit := player.aim(book.reach()+8.0)
-	can_cut = false
+	var distance := INF if hit.is_empty() else eye.distance_to(hit.position)
+	var item := finds.target(eye,direction,minf(book.reach(),distance+.16),book.radius())
+	can_cut = not hit.is_empty() and hit.collider.collision_layer==Terrain.SAND_LAYER and distance<=book.reach()
 	hud.focus = ""
-	if hit.is_empty():
+	if item>=0:
+		hud.focus = "item"
+		if pressed and pickup_cooldown<=0:
+			finds.take_visible(item)
+			pickup_cooldown = .08
+			hud.flash = 1.0
+	elif not hit.is_empty():
+		if hit.collider==post:
+			hud.focus = "shop"
+		elif hit.collider.collision_layer!=Terrain.SAND_LAYER:
+			hud.focus = "stone"
+		elif not can_cut:
+			hud.focus = "far"
+	if not can_cut:
 		return 0
 	var point: Vector3 = hit.position
-	var direction := -player.camera.global_basis.z
-	if hit.collider != post and hit.collider.collision_layer != Terrain.SAND_LAYER:
-		hud.focus = "stone"
-		return 0
-	if point.distance_to(player.camera.global_position) > book.reach():
-		hud.focus = "far"
-		return 0
-	if hit.collider == post:
-		hud.focus = "shop"
-		return 0
-	can_cut = true
 	if not pressed or (cooldown>0.0 and not big):
 		return 0
 	var radius := book.pulse_radius() if big else book.radius()

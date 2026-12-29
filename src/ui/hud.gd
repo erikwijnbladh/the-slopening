@@ -75,7 +75,7 @@ func _draw() -> void:
 	if waypoint>=0 and not full and returning<=0.0:
 		_waypoint()
 	# A dot stays precise at rest. The ring briefly grows with each cut.
-	var dot := GOLD if full or focus=="shop" else PAPER
+	var dot := GOLD if full or focus=="shop" or focus=="item" else PAPER
 	draw_circle(c,4.6,SHADOW,true,-1,true)
 	draw_circle(c,2.85,dot,true,-1,true)
 	if reticle>0.02 or returning>0.0 or flash>0.0:
@@ -91,6 +91,8 @@ func _draw() -> void:
 		_prompt("X" if is_pad else "E",label)
 	elif full:
 		_prompt("Y" if is_pad else "R", "Bin full   ·   Hold to return", GOLD)
+	elif focus=="item" and not active:
+		_prompt("RT" if is_pad else "LMB","Vacuum find", GOLD)
 	elif book.finished:
 		pass
 	elif book.sales == 0 and book.sand_units == 0:
