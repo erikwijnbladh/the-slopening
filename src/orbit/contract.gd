@@ -4,6 +4,7 @@ extends RefCounted
 ## Damage, sales and tool purchases all use integers.
 
 const Grid := preload("res://src/orbit/grid.gd")
+const Cosmos := preload("res://src/orbit/cosmos.gd")
 enum Body { EARTH, SATURN, SUN }
 enum Part { NOZZLE, BIN, MOTOR, SURGE }
 
@@ -57,7 +58,8 @@ var zoom := 0.0
 var active := false
 var entered := false
 var charge := 1.0
-var finished := false
+var finished := false # All three solar contracts paid.
+var cosmos := Cosmos.new()
 var stage_time := 0.0
 var times: Array[float] = []
 
@@ -80,6 +82,21 @@ func _new_world() -> void:
 	var tilt := Basis(Vector3.RIGHT,deg_to_rad([18.0,17.0,-7.0][body]))
 	var bank := Basis(Vector3.BACK,deg_to_rad([-13.5,18.3,-17.0][body]))
 	orientation = (bank*tilt*spin).get_rotation_quaternion()
+
+
+func complete() -> bool:
+	return cosmos.phase==Cosmos.Phase.CLEAN
+
+
+func extend() -> bool:
+	if not finished or not cosmos.next():
+		return false
+	zoom = 0.
+	charge = 1.
+	stage_time = 0.
+	var tilt := Quaternion(Vector3.RIGHT,deg_to_rad(49.0 if cosmos.phase==Cosmos.Phase.MILKY_WAY else 13.))
+	orientation = (Quaternion(Vector3.BACK,deg_to_rad(17.5))*tilt).normalized()
+	return true
 
 
 func progress() -> float:
@@ -227,7 +244,8 @@ func snapshot() -> Dictionary:
 		"ranks":ranks.duplicate(), "cash":cash, "cargo":cargo, "pay":pay,
 		"sales":sales, "pulls":pulls, "elapsed":elapsed, "stage_time":stage_time,
 		"times":times.duplicate(), "orientation":orientation, "zoom":zoom,
-		"active":active, "entered":entered, "finished":finished, "charge":charge
+		"active":active, "entered":entered, "finished":finished, "charge":charge,
+		"cosmos":cosmos.snapshot()
 	}
 
 
@@ -279,6 +297,13 @@ func restore(data: Dictionary) -> bool:
 		return false
 	if data.finished and (total!=TOTAL or data.cargo):
 		return false
+	var last := Cosmos.new()
+	if data.has("cosmos"):
+		if not data.cosmos is Dictionary or not last.restore(data.cosmos):
+			return false
+		if last.time>data.elapsed or (not data.finished and last.phase!=Cosmos.Phase.DOCKED):
+			return false
+	cosmos = last
 	body = data.body
 	depth = data.depth.duplicate()
 	rings = data.rings.duplicate()
