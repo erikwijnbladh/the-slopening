@@ -47,7 +47,7 @@ def encode(avi, out, threads, preview):
     out.parent.mkdir(exist_ok=True, parents=True)
     size = (1280, 720) if preview else SIZE
     vf = (f"scale={size[0]}:{size[1]}:in_color_matrix=bt601:out_color_matrix=bt709:"
-          "in_range=pc:out_range=tv:flags=lanczos,format=yuv420p,setsar=1")
+          f"in_range=pc:out_range=tv:flags=lanczos,{edit.DELIVERY},setsar=1")
     af = ("aresample=192000,volume=7.65dB,alimiter=limit=0.796:attack=4:release=90:level=0:latency=1,"
           "aresample=48000,apad,atrim=end_sample=1588800,afade=t=out:st=32.4:d=0.69")
     if preview:

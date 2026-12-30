@@ -22,6 +22,11 @@ TITLE = "This Beach Sucks | Leave Nothing Behind"
 FONT = "assets/fonts/BarlowSemiCondensed-Bold.ttf"
 END_PNG = b"\x00\x00\x00\x00IEND\xaeB\x60\x82"
 BASE = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", "-y"]
+# FFmpeg 7 can retain the capture's unspecified transfer and primaries even
+# with -color_trc and -color_primaries. Tag the frames after the final scale
+# so the H.264 VUI and the MP4 container describe the same BT.709 output.
+DELIVERY = ("format=yuv420p,setparams=range=tv:color_primaries=bt709:"
+            "color_trc=bt709:colorspace=bt709")
 # Keep the highlights golden and the water cold. Leave the enamel card colours alone.
 BEACH = (
     "curves=interp=pchip:"
@@ -60,6 +65,12 @@ def check_stream(path, frames, size, audio=False, fps=FPS):
                          f"{video['nb_frames']} frames in {video['duration']}s. "
                          f"Expected {frames} frames in {target:.6f}s.")
     if audio:
+        # Only the exported movies are limited-range YUV. The silent
+        # intermediates are lossless RGB and must stay full-range.
+        tags = ("pix_fmt", "color_range", "color_space", "color_primaries", "color_transfer")
+        actual = tuple(video.get(key) for key in tags)
+        if actual != ("yuv420p", "tv", "bt709", "bt709", "bt709"):
+            raise ValueError(f"{path}: expected limited-range BT.709, got {actual}")
         sound = streams[1]
         if (sound["codec_name"] != "aac" or sound["channels"] != 2
                 or sound["sample_rate"] != "48000" or float(sound["start_time"]) != 0
@@ -236,7 +247,7 @@ def master(playlist, out, threads, preview, clean, phone=None, embed_sdh=False):
     if not (clean or phone or embed_sdh):
         chain.extend(subtitle_filters())
     chain += [f"scale={width}:{height}:flags=lanczos:out_range=tv:out_color_matrix=bt709",
-              "format=yuv420p"]
+              DELIVERY]
     if preview:
         rate = ["-crf", "20", "-maxrate", "6550k", "-bufsize", "10M", "-preset", "fast"]
     else:

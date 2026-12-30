@@ -2,6 +2,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from tools.trailer import capture, check_motion, edit, gameplay, shutter, timeline
 
@@ -106,6 +107,24 @@ class Edit(unittest.TestCase):
                 check_motion.check_changes(changes, n)
             with self.assertRaisesRegex(ValueError, "Decoded"):
                 check_motion.check_changes(changes[:-1], n)
+
+    def test_delivery_colour_tags(self):
+        capture = dict(codec_name="h264", nb_frames="300", width=1920, height=1080,
+                       avg_frame_rate="60/1", start_time="0", duration="5",
+                       pix_fmt="gbrp", color_range="pc")
+        clip = capture | dict(pix_fmt="yuv420p", color_range="tv", color_space="bt709",
+                              color_primaries="bt709", color_transfer="bt709")
+        audio = dict(codec_name="aac", channels=2, sample_rate="48000", start_time="0", duration="5")
+        with patch.object(edit, "probe", return_value=[capture]):
+            edit.check_stream("rgb.mp4", 300, (1920, 1080), fps=60)
+        with patch.object(edit, "probe", return_value=[clip, audio]):
+            edit.check_stream("teaser.mp4", 300, (1920, 1080), audio=True, fps=60)
+        for tag in ("pix_fmt", "color_range", "color_space", "color_primaries", "color_transfer"):
+            bad = clip.copy()
+            del bad[tag]
+            with self.subTest(tag=tag), patch.object(edit, "probe", return_value=[bad, audio]):
+                with self.assertRaisesRegex(ValueError, "BT.709"):
+                    edit.check_stream("teaser.mp4", 300, (1920, 1080), audio=True, fps=60)
 
     def test_gameplay_capture(self):
         video = dict(codec_name="mjpeg", color_range="pc", color_space="bt470bg", nb_frames="993",

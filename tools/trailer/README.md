@@ -193,8 +193,10 @@ tracks include the music, action and sound cues. Both portrait shorts
 get their own SDH files. Only the longer cuts include the sound of the
 motor coming back after the title.
 
-The editor checks picture dimensions, frame count, frame rate, duration and
-sound sync before replacing the destination.
+The editor checks picture dimensions, frame count, frame rate, duration,
+sound sync and colour tags before replacing the destination. The final
+files use limited-range 4:2:0 video with the BT.709 matrix, primaries and
+transfer function. The intermediate shots stay in full-range RGB.
 
 The final check reads every frame timestamp and compares adjacent
 decoded pictures. Only the black frames around the ascent may repeat.

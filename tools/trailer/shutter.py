@@ -81,7 +81,7 @@ def tease(folder, out, size, threads):
                   # tpad sees the source's nominal 300 fps even after select.
                   # Number every frame once after adding the black leader.
                   f"settb=expr=1/{fps}", "setpts=N",
-                  "scale=iw:ih:out_range=tv:out_color_matrix=bt709", "format=yuv420p"])
+                  "scale=iw:ih:out_range=tv:out_color_matrix=bt709", edit.DELIVERY])
     edit.run(negatives(folder, threads) + [
         "-i", edit.SHORT_MIX, "-map", "0:v:0", "-map", "1:a:0", "-vf", ",".join(chain),
         "-af", "atrim=start_sample=720000:end_sample=960000,asetpts=N/SR/TB",
