@@ -76,6 +76,9 @@ func harvest(phase: int) -> void:
 	Input.action_press("vacuum")
 	sim(8)
 	check(sky.emptied>0 and not f.debris.debris.is_empty(),"Live stars spiral into the intake")
+	if DisplayServer.get_name()!="headless":
+		check(f.debris.stars.multimesh.visible_instance_count>0,"Draw light trails at the sight")
+		check(f.debris.batch.multimesh.visible_instance_count==0,"No leftover rock")
 	sim(31)
 	Input.action_release("vacuum")
 	sim(3)

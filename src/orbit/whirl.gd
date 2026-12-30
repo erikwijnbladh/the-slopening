@@ -27,17 +27,18 @@ class Fragment:
 	var twist: float
 	var rotation: Basis
 	var toy: MeshInstance3D
-	var fine := false
+	var light := false
+	var previous: Vector3
 
 var camera: Camera3D
 var batch := MultiMeshInstance3D.new()
+var stars := MultiMeshInstance3D.new()
 var debris: Array[Fragment] = []
 var rng := RandomNumberGenerator.new()
 var motion := 1.0
 
 
 func _ready() -> void:
-	add_child(batch)
 	rng.seed = 380155
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://assets/shaders/fragments.gdshader")
@@ -48,15 +49,26 @@ func _ready() -> void:
 	shape.radial_segments = 6
 	shape.rings = 0
 	shape.material = mat
+	_prepare(batch,shape,false)
+	var star := QuadMesh.new()
+	var glow := ShaderMaterial.new()
+	glow.shader = preload("res://assets/shaders/capture_light.gdshader")
+	star.material = glow
+	_prepare(stars,star,true)
+
+
+func _prepare(node: MultiMeshInstance3D, shape: Mesh, trail: bool) -> void:
+	add_child(node)
 	var source := MultiMesh.new()
 	source.transform_format = MultiMesh.TRANSFORM_3D
 	source.use_colors = true
+	source.use_custom_data = trail
 	source.mesh = shape
 	source.instance_count = LIMIT
 	source.visible_instance_count = 0
-	batch.multimesh = source
-	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	batch.custom_aabb = AABB(-Vector3.ONE*12,Vector3.ONE*24)
+	node.multimesh = source
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(-Vector3.ONE*12,Vector3.ONE*24)
 
 
 func reset() -> void:
@@ -65,9 +77,11 @@ func reset() -> void:
 			piece.toy.free()
 	debris.clear()
 	batch.multimesh.visible_instance_count = 0
+	stars.multimesh.visible_instance_count = 0
 
 
-func _chip(point: Vector3, color: Color, size: float, big: bool, delay: float, model: MeshInstance3D = null) -> void:
+func _chip(point: Vector3, color: Color, size: float, big: bool, delay: float,
+		model: MeshInstance3D = null, light := false) -> void:
 	if not model and debris.size()>=LIMIT:
 		return
 	var piece := Fragment.new()
@@ -90,8 +104,9 @@ func _chip(point: Vector3, color: Color, size: float, big: bool, delay: float, m
 		piece.scale = 1.0
 		piece.radius *= 1.35
 	else:
-		piece.fine = size<.016
-		if piece.fine:
+		piece.light = light
+		piece.previous = point
+		if size<.016:
 			piece.speed *= 1.26
 	debris.append(piece)
 
@@ -143,14 +158,18 @@ func gather(world: Globe, drill: Drill, big: bool) -> String:
 
 func gather_stars(field: Field, orientation: Quaternion, big: bool) -> void:
 	var total := field.rake.size()
+	if total==0:
+		return
 	var n := mini(LIMIT-debris.size(),clampi(total*3,11,312 if big else 123))
 	for i in n:
 		var id := field.rake[i*total/n]
 		var point := orientation*field.points[id]
 		var pos := point+Vector3(rng.randfn(),rng.randfn(),rng.randfn())*.012
-		var tint := field.colors[id].lerp(Color.WHITE,rng.randf_range(.02,.53))
-		var width := rng.randf_range(.006,.024)
-		_chip(pos,tint,width,big,rng.randf_range(0,.154))
+		var tint := field.colors[id].lerp(Color.WHITE,rng.randf_range(.01,.24))
+		var width := rng.randf_range(.012,.029)
+		if i%3==0:
+			width = clampf(field.widths[id]*.81,.052,.082)
+		_chip(pos,tint,width,big,rng.randf_range(0,.154),null,true)
 
 
 func collapse(world: Globe, count: int) -> void:
@@ -164,7 +183,10 @@ func collapse(world: Globe, count: int) -> void:
 
 func tick(dt: float, mouth: Vector3) -> void:
 	var source := batch.multimesh
+	var lights := stars.multimesh
 	var k := 0
+	var sparks := 0
+	var exposure := minf(3.,.043*motion/maxf(.00001,dt))
 	var destination := camera.global_position
 	for i in range(debris.size()-1,-1,-1):
 		var piece := debris[i]
@@ -184,14 +206,32 @@ func tick(dt: float, mouth: Vector3) -> void:
 		var across := normal.cross(right)
 		# Lift material off the surface before accelerating into the machine.
 		var loft := (destination-piece.origin).normalized()*minf(.74,mouth.distance_to(piece.origin)*.5)
-		var arc := piece.origin.lerp(mouth,t*t)+loft*(sin(PI*t)*.92)
+		var along := t*t
+		if piece.light:
+			# Stars can start several times further back than the nozzle.
+			# Keep the middle of the flight visible across that depth change.
+			var a_z := absf(destination.z-piece.origin.z)
+			var b_z := absf(destination.z-mouth.z)
+			var progress := t*(.41+.59*t)
+			along = progress*a_z/maxf(.001,lerpf(b_z,a_z,progress))
+			loft *= .44
+		var arc := piece.origin.lerp(mouth,along)+loft*(sin(PI*t)*.92)
 		var wander := (right*sin(a)+across*cos(a))*(piece.radius*sin(PI*t))
 		var pos := arc+wander
-		var spin := Basis(piece.axial,(t*piece.twist)*(.54+.46*motion))*piece.rotation
 		var distance := pos.distance_to(destination)
-		var taper := 1.-smoothstep(.72,1.0,t)
+		var taper := 1.-smoothstep(.814 if piece.light else .72,1.0,t)
 		var shrink := clampf(distance/piece.origin.distance_to(destination),.29,1.0)
 		var factor := piece.scale*taper*shrink
+		if piece.light:
+			var tail := pos.lerp(piece.previous,exposure)
+			piece.previous = pos
+			var size := Vector3.ONE*maxf(factor*lerpf(1.,1.4,t),.00001)
+			lights.set_instance_transform(sparks,Transform3D(Basis.from_scale(size),pos))
+			lights.set_instance_color(sparks,piece.shade)
+			lights.set_instance_custom_data(sparks,Color(tail.x,tail.y,tail.z,1.))
+			sparks += 1
+			continue
+		var spin := Basis(piece.axial,(t*piece.twist)*(.54+.46*motion))*piece.rotation
 		var xf := Transform3D(spin.scaled(Vector3.ONE*maxf(factor,.00001)),pos)
 		if piece.toy:
 			piece.toy.transform = xf
@@ -200,3 +240,4 @@ func tick(dt: float, mouth: Vector3) -> void:
 			source.set_instance_color(k,piece.shade)
 			k += 1
 	source.visible_instance_count = k
+	lights.visible_instance_count = sparks

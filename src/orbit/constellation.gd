@@ -8,6 +8,8 @@ const SIDE := .34
 const MID := N*SIDE*.5
 const PAD := SIDE*.867
 const BUCKETS := 9
+const CLUSTER_HIT := .152
+const SPIRAL_HIT := .326
 const CORE := 1268
 const PALETTE := [
 	Color("fff0b5"),Color("fcab76"),Color("76b2ff"),Color("fa87c8"),
@@ -18,6 +20,8 @@ var sky: Cosmos
 var points := PackedVector3Array()
 var colors := PackedColorArray()
 var widths := PackedFloat32Array()
+var radii := PackedFloat32Array()
+var _max_radius := 0.
 var groups: Array[PackedInt32Array] = []
 var centers := PackedVector3Array()
 var swath: Array[PackedInt32Array] = []
@@ -61,6 +65,10 @@ func _point(pos: Vector3, color: Color, size: float) -> void:
 	points.append(p)
 	colors.append(color)
 	widths.append(size)
+	# Include the bright arms of the larger spirals in the brush.
+	var radius := size*(SPIRAL_HIT if sky.phase==Cosmos.Phase.UNIVERSE else CLUSTER_HIT)
+	radii.append(radius)
+	_max_radius = maxf(_max_radius,radius)
 
 
 func _galaxy() -> void:
@@ -165,7 +173,7 @@ func aim(eye: Vector3, line: Vector3, burst := false) -> bool:
 		bucket.clear()
 	width = Cosmos.OPENING[sky.grade]*(Cosmos.BURST if burst else 1.)
 	var best := INF
-	var bound := (width+PAD+.051)*(width+PAD+.051)
+	var bound := (width+PAD+_max_radius)*(width+PAD+_max_radius)
 	for k in cells:
 		var center := centers[k]-eye
 		var reach := center.dot(line)
@@ -179,7 +187,7 @@ func aim(eye: Vector3, line: Vector3, burst := false) -> bool:
 			if d<=0.:
 				continue
 			var d2 := (offset-line*d).length_squared()
-			var radius := width+widths[i]*.152
+			var radius := width+radii[i]
 			if d2>=radius*radius:
 				continue
 			if d2<best:
