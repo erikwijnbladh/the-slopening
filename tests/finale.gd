@@ -37,6 +37,9 @@ func go() -> void:
 	verify(Career.progress_text(.999999)=="99.9%","Still some sand remaining")
 	verify(Career.progress_text(1)=="100.0%","All sand gone")
 	verify(Career.progress_text(.003428,2)=="0.34%","Early progress")
+	verify(Career.progress_text(.00004873,2)=="0.005%","Show a small first sale on the save")
+	verify(Career.progress_text(.000003)=="<0.001%","A very small cut still counts")
+	verify(Career.progress_text(0.0,2)=="0.00%","Untouched beach")
 	game = Game.new()
 	game.testing = true
 	root.add_child(game)

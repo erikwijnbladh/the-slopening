@@ -120,6 +120,12 @@ func buy(part: int) -> bool:
 ## Keep rounding from announcing the sweep (or an empty beach) early.
 static func progress_text(ratio: float, digits := 1) -> String:
 	var pct := clampf(ratio,0.0,1.0)*100.0
+	if pct>0.0 and pct<.1:
+		# The first handful can be smaller than one thousandth of a percent.
+		# Keep the guide and the saved beach in step with the live counter.
+		if pct<.0005:
+			return "<0.001%"
+		digits = maxi(digits,3)
 	if ratio<1.0:
 		var next := FINAL_AT if ratio<FINAL_AT else 1.0
 		pct = minf(pct,next*100.0-pow(10.0,-digits))

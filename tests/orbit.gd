@@ -21,6 +21,7 @@ func _initialize() -> void:
 	detail = "log" in args
 	if "cheapest" in args:
 		shopping = [1,3,2,0]
+	test_counter()
 	test_sales()
 	test_picks()
 	test_restore()
@@ -33,6 +34,23 @@ func _initialize() -> void:
 	test_restore()
 	print("Vacuumed the whole solar route in %d pulls and %d sales. %.1f scripted minutes."%[job.pulls,job.sales,elapsed/60])
 	quit()
+
+
+func test_counter() -> void:
+	var test := Contract.new()
+	assert(test.progress_text()=="0.0%")
+	var last := test.progress_text()
+	for i in 30:
+		test.take_tile(i,1)
+		var label := test.progress_text()
+		assert(label!=last and label in test.save_label())
+		if i==0:
+			assert(label=="0.003%")
+		last = label
+	test.removed = Contract.FINISH-1
+	assert(not test.final_pull() and test.progress_text()=="93.9%")
+	test.removed += 1
+	assert(test.final_pull() and test.progress_text()=="94.0%")
 
 
 func test_sales() -> void:

@@ -90,7 +90,7 @@ func _draw() -> void:
 	if not book:
 		return
 	var c := size*.5
-	var digits := 3 if 0.0<progress and progress<.001 else (2 if progress<.01 else 1)
+	var digits := 2 if progress<.01 else 1
 	coin(Vector2(51,50),20)
 	words(Career.dollars(book.cash),Vector2(84,47),37,PAPER,0,DISPLAY,7)
 	words(Career.progress_text(progress,digits),Vector2(size.x-34,38),31,PAPER,2,DISPLAY,6)

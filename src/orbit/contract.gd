@@ -115,12 +115,21 @@ func save_label() -> String:
 	if complete():
 		return "Universe clean   ·   %d min in space"%minutes
 	if cosmos.live():
-		return "%s   ·   %.1f%%   ·   %d min in space"%[
-				Cosmos.NAMES[cosmos.phase],floorf(cosmos.progress()*1000.)*.1,minutes]
+		return "%s   ·   %s   ·   %d min in space"%[
+				Cosmos.NAMES[cosmos.phase],progress_text(),minutes]
 	if finished:
 		return "Beyond the Sun   ·   %d min in space"%minutes
-	return "%s   ·   %.1f%%   ·   %d min in space"%[
-			NAMES[body],floorf(progress()*1000.)*.1,minutes]
+	return "%s   ·   %s   ·   %d min in space"%[NAMES[body],progress_text(),minutes]
+
+
+func progress_text() -> String:
+	# A single tile is 0.003% of Earth. Count the first few dozen cuts
+	# individually, then shorten the label. Truncate so the display never
+	# promises a final pull while the world is still below the threshold.
+	var ratio := cosmos.progress() if cosmos.live() else progress()
+	var digits := 3 if ratio<.001 and ratio>0. else (2 if ratio<.01 and ratio>0. else 1)
+	var scale := pow(10.,digits)
+	return "%.*f%%"%[digits,floorf(ratio*100.*scale)/scale]
 
 
 func progress() -> float:

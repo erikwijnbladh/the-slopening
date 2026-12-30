@@ -27,6 +27,15 @@ func _initialize() -> void:
 	for stage in [Cosmos.Phase.MILKY_WAY,Cosmos.Phase.UNIVERSE]:
 		assert(job.extend() and job.cosmos.phase==stage)
 		assert(not job.extend())
+		var sky := job.cosmos
+		sky.emptied = 1
+		assert(job.progress_text() in ["0.012%","0.024%"])
+		assert(job.progress_text() in job.save_label())
+		sky.emptied = ceili(sky.taken.size()*Cosmos.READY)-1
+		assert(not sky.ready() and job.progress_text()=="92.5%")
+		sky.emptied += 1
+		assert(sky.ready() and job.progress_text()=="92.6%")
+		sky.emptied = 0
 		harvest()
 	assert(job.extend() and job.complete() and not job.extend())
 	assert(job.cosmos.first_time>0. and job.cosmos.time>job.cosmos.first_time)
