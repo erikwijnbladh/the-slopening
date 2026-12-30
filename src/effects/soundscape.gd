@@ -40,6 +40,7 @@ var _tap := 0
 var _space := false
 var _mute_surf := 0.0
 var _previous_track := 0
+var hush := false
 
 
 func _ready() -> void:
@@ -81,6 +82,7 @@ func orbit(enabled: bool) -> void:
 	if _space==enabled:
 		return
 	_space = enabled
+	hush = false
 	if silent:
 		return
 	_break = 0.0
@@ -121,7 +123,7 @@ func _process(dt: float) -> void:
 			_events.remove_at(i)
 	_trinket_delay = maxf(0.0,_trinket_delay-dt)
 	var output := music * lerpf(.8,.52,_quiet)*(1.0-_power*.17)
-	radio.volume_linear = lerpf(radio.volume_linear,output,1.0-exp(-dt*2.7))
+	radio.volume_linear = lerpf(radio.volume_linear,0.0 if hush else output,1.0-exp(-dt*(6.1 if hush else 2.7)))
 	_mute_surf = move_toward(_mute_surf,1.0 if _space else 0.0,dt*1.35)
 	_blend("breakers",ambience*lerpf(.26,.64,_shore)*(1.0-_power*.28)*(1.0-_mute_surf))
 	_power = move_toward(_power,1.0 if _active else 0.0,dt*(6.4 if _active else 3.7))

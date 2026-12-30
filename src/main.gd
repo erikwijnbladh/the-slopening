@@ -819,6 +819,11 @@ func _slots() -> void:
 		var data := {} if testing else store.read()
 		menu.slot_used[i] = not testing and store.exists()
 		if data:
+			if data.career.has("orbit") and data.career.orbit.active:
+				var contract := Career.Contract.new()
+				if contract.restore(data.career.orbit):
+					menu.slot_titles[i] = contract.save_label()
+					continue
 			var progress := 1.0-float(data.mass)/maxf(1.0,data.full)
 			menu.slot_titles[i] = "Beach open" if data.career.finished else "%s cleared   ·   %s   ·   %d min" % [Career.progress_text(progress,2),Career.dollars(data.career.cash),int(data.career.elapsed/60.0)]
 		elif menu.slot_used[i]:

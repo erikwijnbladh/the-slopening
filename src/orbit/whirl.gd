@@ -6,6 +6,7 @@ const Globe := preload("res://src/orbit/globe.gd")
 const Drill := preload("res://src/orbit/drill.gd")
 const Grid := preload("res://src/orbit/grid.gd")
 const Contract := preload("res://src/orbit/contract.gd")
+const Field := preload("res://src/orbit/constellation.gd")
 const LIMIT := 700
 const TONES := [
 	[Color("25c8fb"),Color("78ca4a"),Color("e7fcff"),Color("ff6730"),Color("ffce46")],
@@ -138,6 +139,18 @@ func gather(world: Globe, drill: Drill, big: bool) -> String:
 		var size := rng.randf_range(.024,.046) if primary else rng.randf_range(.004,.0164)
 		_chip(world.global_position+cell_basis*(point+scatter*.013),color,size,big,rng.randf_range(0,.224))
 	return nameplate
+
+
+func gather_stars(field: Field, orientation: Quaternion, big: bool) -> void:
+	var total := field.rake.size()
+	var n := mini(LIMIT-debris.size(),clampi(total*3,11,312 if big else 123))
+	for i in n:
+		var id := field.rake[i*total/n]
+		var point := orientation*field.points[id]
+		var pos := point+Vector3(rng.randfn(),rng.randfn(),rng.randfn())*.012
+		var tint := field.colors[id].lerp(Color.WHITE,rng.randf_range(.02,.53))
+		var width := rng.randf_range(.006,.024)
+		_chip(pos,tint,width,big,rng.randf_range(0,.154))
 
 
 func collapse(world: Globe, count: int) -> void:

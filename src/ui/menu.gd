@@ -302,10 +302,7 @@ func _draw() -> void:
 
 func _label(key: String) -> String:
 	if key=="orbit" or (key=="continue" and book.orbit.active):
-		if book.orbit.finished:
-			return "Orbital report"
-		if book.orbit.entered:
-			return "Resume orbit"
+		return book.orbit.menu_label()
 	return LABELS[key]
 
 
@@ -406,7 +403,7 @@ func _how(p: Vector2) -> void:
 
 
 func _slots(p: Vector2) -> void:
-	words("Each file keeps a separate island.",p+Vector2(394,128),25,TEAL,1)
+	words("Each file keeps one island and its orbit.",p+Vector2(394,128),25,TEAL,1)
 	for i in rows.size():
 		var key := rows[i]
 		var r := _rect(key)
@@ -428,7 +425,7 @@ func _credits(p: Vector2) -> void:
 	var lines := ["Made with Godot Engine 4.7 and Blender",
 		"Original 3D models and procedural materials",
 		"Music and sound effects created with OpenAI Sound",
-		"Radio   ·   Checkout / Sunburn / Low Tide",
+		"Radio   ·   Checkout / Sunburn / Low Tide / Stratosphere",
 		"Type   ·   Anton and Barlow Semi Condensed",
 		"See the included license files for attribution."]
 	for i in lines.size():

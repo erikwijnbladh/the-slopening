@@ -228,9 +228,7 @@ func _draw() -> void:
 		box(launch,GOLD if focus or first else TEAL,12,4,INK)
 		var cap := "View" if is_pad else Controls.shortcut("journal")
 		var w := keycap(launch.position+Vector2(17,32),cap,PAPER,21)
-		var nameplate := "Launch into orbit" if first else "Resume orbit"
-		if book.orbit.finished:
-			nameplate = "Orbital report"
+		var nameplate := book.orbit.menu_label()
 		words(nameplate,launch.get_center()+Vector2(w*.5+7,0),30,INK if focus or first else CREAM,1,DISPLAY)
 	_poster(start+Vector2(WIDTH+GAP+CARD.x*.5,HEIGHT*.5))
 	draw_set_transform(Vector2.ZERO)

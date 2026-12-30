@@ -18,6 +18,9 @@ const Vacuum := preload("res://src/effects/vacuum.gd")
 const Career := preload("res://src/play/career.gd")
 const Preferences := preload("res://src/play/preferences.gd")
 const Grid := preload("res://src/orbit/grid.gd")
+const Cosmos := Contract.Cosmos
+const Swarm := preload("res://src/orbit/swarm.gd")
+const Grain := preload("res://src/orbit/grain.gd")
 const Ascent := preload("res://src/orbit/ascent.gd")
 const REVEAL := 4.8
 const CLIMB := 2.98
@@ -33,6 +36,8 @@ var drill: Drill
 var sound: Sound
 var pilot: Player
 var globe := Globe.new()
+var swarm: Swarm
+var grain: Grain
 var debris := Whirl.new()
 var board := Board.new()
 var camera := Camera3D.new()
@@ -96,7 +101,9 @@ func build(career: Career, settings: Preferences, player: Player, audio: Sound, 
 	_center()
 	_zoom = job.zoom
 	_frame_camera()
-	if job.finished:
+	if job.cosmos.live():
+		_stars(false)
+	elif job.finished:
 		_report()
 	elif not job.entered:
 		job.entered = true
@@ -108,7 +115,7 @@ func build(career: Career, settings: Preferences, player: Player, audio: Sound, 
 
 
 func _equip(animate := true) -> void:
-	vacuum.equip(TOOLS[job.ranks[0]],animate and _motion>0)
+	vacuum.equip(9 if job.cosmos.live() else TOOLS[job.ranks[0]],animate and _motion>0)
 	vacuum.mascot.fit(book.mascot if book.mascot>=0 else 0,book.shades)
 
 
@@ -131,6 +138,8 @@ func _center() -> void:
 
 func _frame_camera() -> void:
 	var away := 3.22 if job.body==Contract.Body.SATURN else 3.08
+	if job.cosmos.phase==Cosmos.Phase.UNIVERSE:
+		away = 3.42
 	var fill := maxf(1.0,1.52*_capture_size.y/maxf(1.,_capture_size.x))
 	camera.position = Vector3(0,0,lerpf(away*fill,1.73,_zoom))
 	# Keep the gauge inside narrower windows. Reproject the end of the
@@ -221,6 +230,13 @@ func _play() -> void:
 
 func _report() -> void:
 	_capture(false)
+	globe.hide()
+	if swarm:
+		swarm.hide()
+	if grain:
+		grain.hide()
+	sound.hush = false
+	globe.sky_mat.set_shader_parameter("distance_fade",0.)
 	vacuum.hide()
 	board.open(Page.REPORT)
 
@@ -236,6 +252,10 @@ func pause() -> void:
 
 
 func shop() -> void:
+	if job.finished:
+		if job.cosmos.live():
+			board.alert("No more bin. Keep vacuuming to grow.")
+		return
 	_capture(false)
 	var gain := job.sell()
 	board.sale = "Sold   +"+Contract.money(gain) if gain else "No cargo"
@@ -277,6 +297,11 @@ func _choice(key: String) -> void:
 		"cancel":
 			_report()
 		"reset":
+			if not job.complete() or board.page!=Page.AGAIN:
+				return
+			if swarm:
+				swarm.free()
+				swarm = null
 			job = Contract.new()
 			book.orbit = job
 			job.entered = true
@@ -284,14 +309,22 @@ func _choice(key: String) -> void:
 			board.job = job
 			drill = Drill.new(job)
 			globe.job = job
+			globe.towns.show()
 			globe.load_job()
 			debris.reset()
 			_center()
 			_equip(false)
+			cooldown = 0.
 			_launch()
 			checkpoint.emit()
-		"next":
-			_new_target()
+		"next","extend":
+			if board.page!=Page.REPORT:
+				return
+			if not job.finished:
+				_new_target()
+			elif job.extend():
+				_stars(true)
+				checkpoint.emit()
 
 
 func _new_target() -> void:
@@ -318,6 +351,27 @@ func _rotate(delta: Vector2) -> void:
 
 
 func locate() -> void:
+	if job.cosmos.live():
+		if job.cosmos.ready():
+			_center()
+			return
+		var field := swarm.catalogue
+		var inv := job.orientation.inverse()
+		var eye := inv*camera.position
+		var id := field.next_target(eye,inv*camera.project_ray_normal(board.reticle))
+		if id<0:
+			return
+		var spot := camera.unproject_position(job.orientation*field.points[id])
+		if _bounded(spot).is_equal_approx(spot):
+			board.reticle = spot
+		else:
+			# Some material may be out of view when zoomed in.
+			job.zoom = 0.
+			_zoom = 0.
+			_frame_camera()
+			board.reticle = _bounded(camera.unproject_position(job.orientation*field.points[id]))
+		sound.play("switch",.23,1.14)
+		return
 	if job.final_pull():
 		_center()
 		return
@@ -418,7 +472,10 @@ func _physics_process(dt: float) -> void:
 		_frame_camera()
 	board.tick(dt)
 	if board.page==Page.SWALLOW:
-		_finish_frame(dt)
+		if job.cosmos.live():
+			_close_sky(dt)
+		else:
+			_finish_frame(dt)
 		return
 	if board.page==Page.LAUNCH:
 		globe.tick(dt)
@@ -432,13 +489,22 @@ func _physics_process(dt: float) -> void:
 	globe.tick(dt)
 	cooldown = maxf(0.,cooldown-dt)
 	_sound_delay = maxf(0.,_sound_delay-dt)
-	job.charge = minf(1.,job.charge+dt/job.recharge())
+	var cosmic := job.cosmos.live()
+	var charge_time := Cosmos.RECHARGE if cosmic else job.recharge()
+	job.charge = minf(1.,job.charge+dt/charge_time)
 	if not Input.is_action_pressed("vacuum") and not Input.is_action_pressed("burst"):
 		hold_off = false
 		holding = false
 	var press := (sticky if board.toggle else Input.is_action_pressed("vacuum")) and not hold_off
-	var burst := Input.is_action_just_pressed("burst") and not hold_off and job.pulse()>0. and job.charge>=1.
-	if job.final_pull() and (press or burst):
+	var burst := Input.is_action_just_pressed("burst") and not hold_off and (cosmic or job.pulse()>0.) and job.charge>=1.
+	if cosmic:
+		job.cosmos.time += dt
+		swarm.reveal = minf(1.,swarm.reveal+dt*1.638)
+		swarm.tick(dt)
+		if swarm.reveal<.83:
+			vacuum.tick(dt,pilot,false,.0)
+			return
+	if (job.final_pull() or job.cosmos.ready()) and (press or burst):
 		_start_finish()
 		return
 	if job.fullness()>=1.0:
@@ -447,8 +513,9 @@ func _physics_process(dt: float) -> void:
 		sticky = false
 	firing = (press or burst) and not drag
 	shoot(firing,burst)
-	sound.drive(firing,TOOLS[job.ranks[0]],mini(6,job.ranks[2]),job.fullness(),Vector3.ZERO,false)
-	vacuum.tick(dt,pilot,firing,job.fullness())
+	var meter := job.cosmos.progress() if cosmic else job.fullness()
+	sound.drive(firing,TOOLS[job.ranks[0]],mini(6,job.ranks[2]),meter,Vector3.ZERO,false)
+	vacuum.tick(dt,pilot,firing,meter)
 	debris.tick(dt,vacuum.mouth())
 
 
@@ -456,6 +523,8 @@ func shoot(pressed: bool, big: bool) -> int:
 	var point := board.reticle
 	var ray := camera.project_ray_normal(point)
 	var inverse := job.orientation.inverse()
+	if job.cosmos.live():
+		return _draw_stars(inverse*camera.position,(inverse*ray).normalized(),pressed,big)
 	var origin := camera.global_position-globe.global_position
 	var eye := inverse*origin
 	var dir := (inverse*ray).normalized()
@@ -524,7 +593,7 @@ func shoot(pressed: bool, big: bool) -> int:
 
 
 func _start_finish() -> void:
-	if not job.final_pull():
+	if not job.final_pull() and not job.cosmos.ready():
 		return
 	_capture(false)
 	checkpoint.emit()
@@ -535,6 +604,11 @@ func _start_finish() -> void:
 	_action = 0.
 	_swallowed = false
 	board.open(Page.SWALLOW)
+	if job.cosmos.phase==Cosmos.Phase.UNIVERSE:
+		sound.hush = true
+		if not grain:
+			grain = Grain.new()
+			add_child(grain)
 	if _motion==0:
 		_complete()
 
@@ -568,6 +642,18 @@ func _finish_frame(dt: float) -> void:
 
 func _complete() -> void:
 	debris.reset()
+	if job.cosmos.live():
+		if not job.extend():
+			_play()
+			return
+		if job.complete():
+			book.shades = true
+			_report()
+			sound.play("cash",.56,1.04)
+		else:
+			_stars(true)
+		checkpoint.emit()
+		return
 	if not job.settle():
 		_play()
 		return
@@ -575,3 +661,100 @@ func _complete() -> void:
 	globe.hide()
 	_report()
 	checkpoint.emit()
+
+
+func _stars(fresh: bool) -> void:
+	globe.hide()
+	if not swarm:
+		swarm = Swarm.new()
+		add_child(swarm)
+	swarm.build(job,_motion)
+	var galaxy := job.cosmos.phase==Cosmos.Phase.MILKY_WAY
+	globe.sky_mat.set_shader_parameter("distance_fade",.694 if galaxy else .836)
+	_center()
+	cooldown = 0.
+	_sound_delay = 0.
+	_equip(fresh)
+	board.income_time = 0.
+	board.hint_time = 0.
+	board.tip_time = 4.
+	_play()
+	if fresh:
+		swarm.reveal = 0. if _motion>=.9 else 1.
+		swarm.tick(0.)
+		sound.play("ignition",.4,1.15 if galaxy else .81)
+		if galaxy:
+			sound.play("clack",.47,.76,.14)
+			board.alert("Bag split! Keep going.",3.)
+		else:
+			board.alert("Now each speck is a galaxy.",3.5)
+
+
+func _draw_stars(eye: Vector3, direction: Vector3, pressed: bool, big: bool) -> int:
+	var sky := job.cosmos
+	var field := swarm.catalogue
+	board.aimed = field.aim(eye,direction,big)
+	board.on_belt = false
+	board.active = pressed
+	board.target = ""
+	var dist := maxf(.36,eye.distance_to(field.points[field.aim_id])) if board.aimed else eye.length()
+	var lens := _capture_size.y/(2.*tan(deg_to_rad(camera.fov*.5)))
+	board.aperture = clampf(lens*field.width/dist,11.,169.)
+	if not board.aimed or not pressed or (not big and cooldown>0):
+		return 0
+	var level := sky.grade
+	var count := field.pull()
+	if not count:
+		return 0
+	swarm.erase(field.rake)
+	debris.gather_stars(field,job.orientation,big)
+	board.collect_stars(count,sky.phase==Cosmos.Phase.MILKY_WAY,big)
+	job.pulls += 1
+	cooldown = Cosmos.SPEED[sky.grade]
+	vacuum.kick = .92 if big else .49
+	if big:
+		job.charge = 0.
+	sound.cut(big,0.)
+	if _sound_delay<=0 or big:
+		sound.play("spark" if big else "plip",.25,.84+.088*sky.grade)
+		_sound_delay = .33
+	if sky.ready():
+		hold_off = true
+		sticky = false
+		sound.play("bonus",.55,1.13)
+	elif level!=sky.grade:
+		board.alert("Wider nozzle   ·   "+sky.diameter(),2.4)
+		job.charge = 1.
+		sound.upgrade()
+	return count
+
+
+func _close_sky(dt: float) -> void:
+	_action += dt
+	var final := job.cosmos.phase==Cosmos.Phase.UNIVERSE
+	var mouth := vacuum.mouth()
+	var t := _action
+	swarm.collapse = minf(1.,t/1.26)
+	swarm.tick(dt,mouth)
+	var start := .836 if final else .694
+	globe.sky_mat.set_shader_parameter("distance_fade",lerpf(start,1.,smoothstep(.2,1.24,t)))
+	vacuum.tick(dt,pilot,t<1.17,1.-swarm.collapse)
+	debris.tick(dt,mouth)
+	camera.position.z = lerpf(camera.position.z,3.04,1.-exp(-dt*5.2))
+	if t>=1.12 and not _swallowed:
+		_swallowed = true
+		sound.play("shutdown",.39,1.57)
+	if not final:
+		if t>1.61:
+			_complete()
+		return
+	if t>1.43:
+		vacuum.hide()
+		grain.tick(t,_motion)
+	if t>1.674 and not _after_shock:
+		_after_shock = true
+		sound.play("plip",.51,.91)
+		sound.play("zip",.42,.71,.99)
+		sound.play("duck",.51,.98,2.1)
+	if t>5.33:
+		_complete()

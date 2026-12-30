@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CASES = {
     "grid": "Globe topology verified",
     "cosmos": "Deep space verified",
+    "outer": "Deep space flight: 0 failures.",
     "flight": "Orbital flight: 0 failures.",
     "orbit": "Vacuumed the whole solar route",
     "targets": "Deep hold and direct landmark hits: 0 failures.",
@@ -78,7 +79,7 @@ def main():
         if not args.only and long and not args.full:
             continue
         variants = {"economy": ["0", "1", "2"], "finale": ["", "skip", "still"],
-                    "orbit": ["", "cheapest"]}
+                    "orbit": ["", "cheapest"], "outer": ["", "still"]}
         for option in variants.get(name, [""]):
             flags = ["--fixed-fps", "60", "--quit-after", "35000" if long else "6000",
                      "-s", f"tests/{name}.gd"]

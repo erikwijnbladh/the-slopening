@@ -6,6 +6,7 @@ signal chosen(key: String)
 signal moved
 
 const Contract := preload("res://src/orbit/contract.gd")
+const Cosmos := Contract.Cosmos
 const Catalog := preload("res://src/ui/catalog.gd")
 const SHEET := preload("res://assets/catalog.png")
 const DARK := Color("102b43")
@@ -15,7 +16,7 @@ const SKY := Color("89cdf2")
 const LABELS := {
 	"play":"Back to work","beach":"Return to the beach","resume":"Resume",
 	"tips":"Controls","report":"Orbital report","title":"Save and exit to title",
-	"next":"Next assignment","again":"Another universe","cancel":"Keep this report",
+	"next":"Next assignment","extend":"Keep vacuuming","again":"Another universe","cancel":"Keep this report",
 	"reset":"Start another universe","launch":"Start vacuuming","shop":"Sell & upgrade"
 }
 enum Page { LAUNCH, PLAY, SHOP, PAUSE, TIPS, SWALLOW, REPORT, AGAIN }
@@ -61,11 +62,15 @@ func open(state: Page) -> void:
 					break
 		Page.PAUSE:
 			actions.assign(["resume","shop","tips","beach","title"])
+			if job.cosmos.live():
+				actions.erase("shop")
 		Page.TIPS:
 			actions.assign(["resume"])
 		Page.REPORT:
-			if job.finished:
+			if job.complete():
 				actions.assign(["beach","again","title"])
+			elif job.finished:
+				actions.assign(["extend","beach"])
 			else:
 				actions.assign(["next","beach"])
 		Page.AGAIN:
@@ -145,6 +150,16 @@ func collect(count: int, gain: int, text: String, at: Vector2, big: bool) -> voi
 	flash = 1.0 if big else .64
 
 
+func collect_stars(amount: int, nearby: bool, big: bool) -> void:
+	var unit := "clusters" if nearby else "galaxies"
+	if amount==1:
+		unit = "cluster" if nearby else "galaxy"
+	impact = reticle
+	score = "+%d %s"%[amount,unit]
+	_coin_time = .34
+	flash = 1.0 if big else .64
+
+
 func tick(dt: float) -> void:
 	elapsed += dt
 	if page==Page.PLAY:
@@ -162,7 +177,10 @@ func _draw() -> void:
 	if page==Page.LAUNCH:
 		_wipe()
 	elif page==Page.PLAY:
-		_hud()
+		if job.cosmos.live():
+			_stars()
+		else:
+			_hud()
 	elif page==Page.SWALLOW:
 		_climax()
 	elif page==Page.SHOP:
@@ -194,6 +212,15 @@ func _wipe() -> void:
 
 func _climax() -> void:
 	var mid := Vector2(size.x*.5,size.y*.86)
+	if job.cosmos.live():
+		if elapsed<1.19:
+			words("ONE LAST SUCK",mid,57,GOLD,1,DISPLAY,8,DARK)
+		elif job.cosmos.phase==Cosmos.Phase.UNIVERSE:
+			if 1.7<elapsed and elapsed<3.36:
+				words("ONE GRAIN LEFT.",mid,46,CREAM,1,DISPLAY,7,DARK)
+			elif elapsed>=3.88:
+				words("WELCOME BACK.",mid,54,GOLD,1,DISPLAY,7,DARK)
+		return
 	if elapsed<1.38:
 		words("ONE LAST SUCK",mid,57,GOLD,1,DISPLAY,8,DARK)
 	elif elapsed<3.22:
@@ -256,6 +283,53 @@ func _hud() -> void:
 		if line:
 			words(line,Vector2(mid.x,size.y-89),23,CREAM,1,TEXT,5,DARK)
 		_prompt(Vector2(mid.x,size.y-41),_binding("use","X"),"Sell & upgrade",PAPER)
+	_feedback()
+
+
+func _stars() -> void:
+	var sky := job.cosmos
+	var title: String = Cosmos.NAMES[sky.phase].to_upper()
+	words(title,Vector2(size.x-39,46),42,CREAM,2,DISPLAY,6,DARK)
+	var pct := minf(100,floorf(sky.progress()*1000.)*.1)
+	words("%.1f%% SUCKED"%pct,Vector2(size.x-39,94),28,MINT,2,DISPLAY,5,DARK)
+	var left := Vector2(39,size.y-135)
+	box(Rect2(left-Vector2(16,23),Vector2(350,140)),DEEP,15)
+	words("NOZZLE",left+Vector2(3,0),25,PAPER,0,DISPLAY)
+	words(sky.diameter(),left+Vector2(310,1),24,GOLD,2)
+	var level := sky.grade
+	var end: float = Cosmos.READY if level+1>=Cosmos.BANDS.size() else Cosmos.BANDS[level+1]
+	var fraction := clampf(inverse_lerp(Cosmos.BANDS[level],end,sky.progress()),0.,1.)
+	for i in Cosmos.BANDS.size():
+		var at := left+Vector2(3+52*i,26)
+		box(Rect2(at,Vector2(45,12)),Color("344965"),4)
+		var fill := 1. if i<level else (fraction if i==level else 0.)
+		if fill>0.:
+			box(Rect2(at,Vector2(45*fill,12)),GOLD,4)
+	var key := keycap(left+Vector2(2,80),_binding("burst","LT"),MINT,19)
+	words("Surge",left+Vector2(key+12,79),22,MINT)
+	box(Rect2(left+Vector2(154,72),Vector2(154,15)),Color("344965"),6)
+	if job.charge>.0:
+		box(Rect2(left+Vector2(154,72),Vector2(154*job.charge,15)),MINT,6)
+	var mid := Vector2(size.x*.5,size.y-55)
+	if sky.ready():
+		_prompt(mid,_binding("vacuum","RT"),"Swallow the rest",GOLD)
+	elif hint_time>0:
+		_tag(mid,hint,GOLD)
+	elif not aimed:
+		_prompt(mid,_binding("return","Y"),"Find more",PAPER)
+	elif elapsed<9. or tip_time>0.:
+		_tag(mid,"Vacuum more to widen the nozzle",CREAM)
+	if saved:
+		var count := Contract.commas(sky.emptied)
+		var unit := "clusters" if sky.phase==Cosmos.Phase.MILKY_WAY else "galaxies"
+		if sky.emptied==1:
+			unit = "cluster" if sky.phase==Cosmos.Phase.MILKY_WAY else "galaxy"
+		words(count+" "+unit,Vector2(37,49),35,GOLD,0,DISPLAY,6,DARK)
+	_feedback()
+
+
+func _feedback() -> void:
+	var mid := Vector2(size.x*.5,0)
 	if saved and income_time>0.0:
 		_tag(Vector2(mid.x,60),trail,MINT)
 	elif saved and target:
@@ -315,7 +389,8 @@ func _dialogue() -> void:
 			p = _card(Vector2(612,582),"ON A BREAK")
 			words("Your beach and orbit share one save.",p+Vector2(306,551),22,TEAL,1)
 		Page.TIPS:
-			p = _card(Vector2(730,706),"HOW TO VACUUM A WORLD")
+			var cosmic := job.cosmos.live()
+			p = _card(Vector2(730,706),"DEEP SPACE" if cosmic else "HOW TO VACUUM A WORLD")
 			var tips := [
 				["Aim","Right stick" if pad else "Mouse"],
 				["Spin the world","Left stick" if pad else "%s %s %s %s or drag middle mouse"%[
@@ -326,29 +401,52 @@ func _dialogue() -> void:
 				["Power surge",_binding("burst","LT")],
 				["Sell & upgrade",_binding("use","X")]
 			]
+			if cosmic:
+				tips[1][0] = "Spin the sky"
+				tips[6] = ["Widen the nozzle","Automatic"]
 			for i in tips.size():
 				words(tips[i][0],p+Vector2(44,149+i*49),26,INK)
 				words(tips[i][1],p+Vector2(685,149+i*49),25,TEAL,2)
 			draw_dashed_line(p+Vector2(39,477),p+Vector2(688,477),INK,2,8)
-			words("Vacuum the same spot to get to the good stuff.",p+Vector2(365,511),25,INK,1)
-			words("Clear 94% to pull out the core.",p+Vector2(365,549),25,TEAL,1)
+			var tip := "The bag tore. No more trips to sell." if cosmic else "Vacuum the same spot to get to the good stuff."
+			var goal := "Clear 92.6% to swallow the rest." if cosmic else "Clear 94% to pull out the core."
+			words(tip,p+Vector2(365,511),25,INK,1)
+			words(goal,p+Vector2(365,549),25,TEAL,1)
 		Page.REPORT:
-			var title := "UNIVERSE CLEAN" if job.finished else "JOB COMPLETE"
-			p = _card(Vector2(666,729),title)
-			for i in Contract.NAMES.size():
-				var y := 171+i*68
-				var done := i<job.relics
-				words(Contract.NAMES[i] if done else "???",p+Vector2(54,y),31,INK,0,DISPLAY)
-				words(Contract.REMAINS[i] if done else "Waiting",p+Vector2(247,y),25,TEAL if done else INK)
-				words(Contract.duration(job.times[i]) if done else "—",p+Vector2(608,y),26,INK,2)
-			draw_dashed_line(p+Vector2(54,365),p+Vector2(612,365),INK,2,8)
-			var line: String = "Please empty the filter." if job.finished else "Next up   ·   "+Contract.NAMES[job.body]
-			words(line,p+Vector2(333,410),29,TEAL,1)
+			_summary()
 		Page.AGAIN:
 			p = _card(Vector2(601,444),"GO AGAIN?")
 			words("Start from Earth with the small nozzle.",p+Vector2(300,144),26,INK,1)
 			words("Your beach and souvenirs stay put.",p+Vector2(300,181),25,TEAL,1)
 	_buttons(0)
+
+
+func _summary() -> void:
+	var all_done := job.complete()
+	var title := "UNIVERSE CLEAN" if all_done else ("BAG RUPTURED" if job.finished else "JOB COMPLETE")
+	var p := _card(Vector2(666,729),title)
+	var names := Contract.NAMES.duplicate()
+	var objects := Contract.REMAINS.duplicate()
+	var times := job.times.duplicate()
+	if all_done:
+		names.append_array(["Milky Way","Universe"])
+		objects.append_array(["Stardust","One grain of sand"])
+		times.append(job.cosmos.first_time)
+		times.append(job.cosmos.time-job.cosmos.first_time)
+	for i in names.size():
+		var y := 141+i*45 if all_done else 171+i*68
+		var done := i<times.size()
+		words(names[i] if done else "???",p+Vector2(54,y),28,INK,0,DISPLAY)
+		words(objects[i] if done else "Waiting",p+Vector2(247,y),25,TEAL if done else INK)
+		words(Contract.duration(times[i]) if done else "—",p+Vector2(608,y),26,INK,2)
+	var rule := 352 if all_done else 365
+	draw_dashed_line(p+Vector2(54,rule),p+Vector2(612,rule),INK,2,8)
+	if all_done:
+		words("Time in space   ·   "+Contract.duration(job.elapsed),p+Vector2(333,379),22,INK,1)
+		words("Unlocked shades for your duck!",p+Vector2(333,419),27,TEAL,1)
+	else:
+		var line: String = "Capacity now unlimited." if job.finished else "Next up   ·   "+Contract.NAMES[job.body]
+		words(line,p+Vector2(333,410),29,TEAL,1)
 
 
 func _buttons(start: int) -> void:

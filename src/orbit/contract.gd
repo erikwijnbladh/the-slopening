@@ -100,6 +100,29 @@ func extend() -> bool:
 	return true
 
 
+func menu_label() -> String:
+	if complete():
+		return "Orbital report"
+	if cosmos.live():
+		return "Resume deep space"
+	if finished:
+		return "Beyond the Sun"
+	return "Resume orbit" if entered else "Launch into orbit"
+
+
+func save_label() -> String:
+	var minutes := int(elapsed/60.)
+	if complete():
+		return "Universe clean   ·   %d min in space"%minutes
+	if cosmos.live():
+		return "%s   ·   %.1f%%   ·   %d min in space"%[
+				Cosmos.NAMES[cosmos.phase],floorf(cosmos.progress()*1000.)*.1,minutes]
+	if finished:
+		return "Beyond the Sun   ·   %d min in space"%minutes
+	return "%s   ·   %.1f%%   ·   %d min in space"%[
+			NAMES[body],floorf(progress()*1000.)*.1,minutes]
+
+
 func progress() -> float:
 	return float(removed)/TOTAL
 
