@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.trailer import capture, check_motion, edit, timeline
+from tools.trailer import capture, check_motion, edit, shutter, timeline
 
 
 class Edit(unittest.TestCase):
@@ -106,6 +106,33 @@ class Edit(unittest.TestCase):
                 check_motion.check_changes(changes, n)
             with self.assertRaisesRegex(ValueError, "Decoded"):
                 check_motion.check_changes(changes[:-1], n)
+
+    def test_ascent_shutter(self):
+        self.assertEqual(shutter.COUNT, capture.TAKES["horizon"][2])
+        self.assertEqual(shutter.COUNT, capture.PORTRAIT["flight"][2])
+        self.assertIn("tmix=frames=6", shutter.exposure(30))
+        self.assertIn("tmix=frames=4", shutter.exposure(60))
+        with self.assertRaises(ValueError):
+            shutter.exposure(23)
+        n = 5 * 60
+        info = {
+            "streams": [{"nb_frames": str(n), "avg_frame_rate": "60/1", "time_base": "1/60000"}],
+            "packets": [{"pts": i * 1000, "duration": 1000} for i in range(n)],
+        }
+        self.assertEqual(check_motion.check_times(info, 60), n)
+        changes = [0] * 20 + [20] * 264 + [0] * 15
+        self.assertEqual(check_motion.check_changes(changes, n, 60), 264)
+        for endpoint in (20, 283):
+            frozen = list(changes)
+            frozen[endpoint] = 0
+            with self.assertRaisesRegex(ValueError, "frame pairs"):
+                check_motion.check_changes(frozen, n, 60)
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            with self.assertRaisesRegex(ValueError, "missing 1320"):
+                shutter.sources(folder, (1920, 1080))
+            with self.assertRaisesRegex(ValueError, "separate folders"):
+                shutter.develop(folder, folder, None, "1")
 
     def test_sound_captions(self):
         for phone in (15, 20, None):

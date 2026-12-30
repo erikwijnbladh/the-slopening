@@ -114,6 +114,28 @@ To shoot just one group, replace `--phone` on the capture command with
 `--only lettering` for the title or `--only flight` for the ascent. Both
 shorts share lossless intermediates in the `portrait` directory.
 
+## Exposing the last camera move
+
+For a quick cut use the 132 original frames. For the master, record the
+same shot at 300 fps. There are ten views for every frame in the edit.
+`shutter.py` opens the virtual shutter across six of those views and
+integrates the light before the colour grade. This lets the moving hotel,
+palms and boat sails blur naturally as the camera accelerates. The first
+and last frames, duration, sound and title timing stay the same.
+
+```sh
+python3 tools/trailer/capture.py dist/shoot --skip-import --only horizon --shutter
+python3 tools/trailer/shutter.py dist/shoot/horizon-samples --frames dist/shoot/horizon --tease dist/One-more-job.mp4
+```
+
+`--frames` replaces the 132 ascent frames in the specified folder. Keep
+them separate from the 1,320 shutter samples. Pass just `--tease` to
+export a five-second 60 fps version directly from the samples with
+one shorter exposure every 1/60 s. It uses the last five seconds of the
+portrait mix. The capture works in portrait too. Use `--only flight`
+and `flight-samples`, add `--phone` to `shutter.py` and direct the
+frames into the `flight` folder.
+
 ## Editing and sound
 
 Use FFmpeg and ffprobe 7.1 with libx264, libfreetype and drawtext. The

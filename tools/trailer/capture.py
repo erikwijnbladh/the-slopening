@@ -62,8 +62,12 @@ def capture(args, name):
     beach = script in ("beach", "vertical")
     if args.audit and script in {"titles", "horizon"}:
         return
-    folder = args.work.resolve() / name
+    shutter = (args.shutter and script == "horizon" and not args.proof)
+    folder = args.work.resolve() / (name + "-samples" if shutter else name)
     files = [str(folder)]
+    if shutter:
+        files.append("shutter")
+        expected *= 10
     if beach:
         files.append(str(args.fixtures or "-"))
     files += keys
@@ -89,7 +93,7 @@ def capture(args, name):
         else:
             marker = f"Printed {expected} title frames"
     print(f"\nRunning {name}", flush=True)
-    godot(args.godot, flags + ["--fixed-fps", "30", "--quit-after", "6000",
+    godot(args.godot, flags + ["--fixed-fps", "300" if shutter else "30", "--quit-after", "6000",
           "-s", f"tools/trailer/{script}.gd", "--", *files], marker)
     if script == "horizon" and not args.proof:
         for i in range(expected):
@@ -103,6 +107,8 @@ def main():
     parser.add_argument("work", type=Path, help="directory for the shot folders")
     parser.add_argument("--godot", default=shutil.which("godot") or "godot4")
     parser.add_argument("--skip-import", action="store_true")
+    parser.add_argument("--shutter", action="store_true",
+                        help="record horizon or flight samples at 300 fps for shutter.py")
     parser.add_argument("--fixtures", type=Path, help="reuse the campaign directory from a previous sweep")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--only", choices=[*TAKES, *PORTRAIT], nargs="+", help="capture selected folders")

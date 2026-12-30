@@ -46,14 +46,14 @@ def probe(path):
     return json.loads(info)["streams"]
 
 
-def check_stream(path, frames, size, audio=False):
+def check_stream(path, frames, size, audio=False, fps=FPS):
     """Catch missing frames, offsets introduced by concatenation and bad AAC timing."""
     streams = probe(path)
     video = streams[0]
-    target = frames / FPS
+    target = frames / fps
     if (video["codec_name"] != "h264" or int(video["nb_frames"]) != frames
             or (video["width"], video["height"]) != size
-            or video["avg_frame_rate"] != f"{FPS}/1"
+            or video["avg_frame_rate"] != f"{fps}/1"
             or float(video["start_time"]) != 0
             or abs(float(video["duration"]) - target) > 0.0001):
         raise ValueError(f"{path}: {video['width']}x{video['height']} at {video['avg_frame_rate']}, "
