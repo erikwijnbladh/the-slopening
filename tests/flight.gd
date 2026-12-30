@@ -86,13 +86,14 @@ func go() -> void:
 	var ticket := game.ticket.duplicate()
 	check(game.book.has_hose() and game.book.levels[0]==1,"First part unlocks the hose")
 	click(game.shop.origin()+game.shop._launch_button().get_center())
-	check(game.mode==Game.Mode.ORBIT and not game.island.visible,"Launch from the cash shack")
+	check(game.mode==Game.Mode.ORBIT and game.island.visible,"Launch over the cash shack")
 	var f := game.flight
 	var job := game.book.orbit
 	check(f.board.page==Page.LAUNCH,"Zoom out from home on first visit")
-	check(f.camera.current and not game.grounds.visible,"Switch camera")
+	check(f.camera.current and not game.player.visible,"Switch camera")
 	act("ui_accept")
-	check(f.board.page==Page.PLAY,"Skip intro")
+	check(f.board.page==Page.PLAY and not game.island.visible and not game.grounds.visible,"Skip intro")
+	check(game.player.visible and f.camera.environment==f.globe.stars,"Release the island camera")
 	await physics_frame
 	check(f.board.aimed and f.drill.target>=0,"Point at the planet")
 	var id := f.drill.target

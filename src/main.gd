@@ -613,10 +613,21 @@ func launch() -> void:
 		node.hide()
 	grounds.process_mode = Node.PROCESS_MODE_DISABLED
 	flight = Flight.new()
+	flight.home = island
+	flight.coast = coast
+	flight.crossing.connect(_in_air)
 	add_child(flight)
 	flight.closed.connect(_land)
 	flight.checkpoint.connect(_orbit_save)
 	flight.build(book,prefs,player,sound,hud.is_pad,testing)
+
+
+func _in_air(above_beach: bool) -> void:
+	# The old camera was in the scene when the player left the shack.
+	# Keep its nozzle from photobombing the departure.
+	for node in [island,terrain,grounds]:
+		node.visible = above_beach
+	player.visible = not above_beach
 
 
 func _orbit_save() -> void:

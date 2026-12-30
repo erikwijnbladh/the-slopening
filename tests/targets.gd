@@ -67,7 +67,7 @@ func go() -> void:
 	game.launch()
 	f = game.flight
 	f.set_physics_process(false)
-	advance(4.)
+	advance(Flight.REVEAL+.21)
 	check(f.board.page==Flight.Page.PLAY,"Normal launch hands back control")
 	var job := f.job
 	Input.action_press("vacuum")

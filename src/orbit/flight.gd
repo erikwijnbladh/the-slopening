@@ -2,6 +2,7 @@ extends Node3D
 ## First person in orbit. The nozzle is in the camera's near slice, the
 ## world rotates on two free axes, and every cut uses a real camera ray.
 signal checkpoint
+signal crossing(above_beach: bool)
 signal closed(to_title: bool)
 
 const Contract := preload("res://src/orbit/contract.gd")
@@ -17,9 +18,14 @@ const Vacuum := preload("res://src/effects/vacuum.gd")
 const Career := preload("res://src/play/career.gd")
 const Preferences := preload("res://src/play/preferences.gd")
 const Grid := preload("res://src/orbit/grid.gd")
-const REVEAL := 3.56
+const Ascent := preload("res://src/orbit/ascent.gd")
+const REVEAL := 4.8
+const CLIMB := 2.98
 const TOOLS := [1,2,3,4,5,6,6,7,7,8,8,8,9,9,9,9]
 
+var home: Ascent.Island
+var coast: Ascent.Coast
+var departure: Ascent
 var book: Career
 var job: Contract
 var prefs: Preferences
@@ -137,20 +143,49 @@ func _launch() -> void:
 	vacuum.hide()
 	_capture(false)
 	board.open(Page.LAUNCH)
-	var home := Globe.Landmarks.PORT
-	var axis := Grid.at_degrees(home.x,home.y)
+	var port := Globe.Landmarks.PORT
+	var axis := Grid.at_degrees(port.x,port.y)
 	_from = Quaternion(job.orientation*axis,Vector3.BACK)*job.orientation
 	_to = job.orientation
 	_zoom = job.zoom
 	if _motion>0.0:
-		sound.play("ignition",.53,1.36)
+		if _motion>=.9 and home:
+			departure = Ascent.new()
+			departure.build(home)
+			crossing.emit(true)
+			globe.hide()
+			departure.start(camera,coast)
+			sound.play("ignition",.53,1.344)
+		else:
+			sound.play("ignition",.42,1.28)
 		_depart()
 	else:
 		_play()
 
 
+func _leave_shore() -> void:
+	if not departure:
+		return
+	departure.close()
+	departure = null
+	crossing.emit(false)
+	camera.environment = globe.stars
+	camera.fov = 49
+	camera.rotation = Vector3.ZERO
+	camera.near = .011
+	camera.far = 12.
+	globe.show()
+
+
 func _depart() -> void:
+	if departure:
+		if board.elapsed<CLIMB:
+			departure.frame(camera,board.elapsed*Ascent.TIME/CLIMB)
+			return
+		_leave_shore()
 	var t := minf(board.elapsed/REVEAL,1.)
+	if _motion>=.9 and home:
+		t = clampf((board.elapsed-CLIMB)/(REVEAL-CLIMB),0.,1.)
 	var s := smoothstep(.06,.918,t)
 	var move := _motion*smoothstep(.04,.998,t)
 	var q := _from.slerp(_to,s)
@@ -171,6 +206,7 @@ func _depart() -> void:
 
 
 func _play() -> void:
+	_leave_shore()
 	board.open(Page.PLAY)
 	_capture(true)
 	_zoom = job.zoom

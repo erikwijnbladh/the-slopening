@@ -176,9 +176,15 @@ func _draw() -> void:
 func _wipe() -> void:
 	var fade := 1.-smoothstep(.0,.49,elapsed)
 	draw_rect(Rect2(Vector2.ZERO,size),Color(.96,.96,.78,fade))
+	if feel>=.9:
+		# Hide the scale change from the model island to its miniature
+		# on the globe in the bloom of the ignition.
+		var sparkle := smoothstep(2.76,2.966,elapsed)*(1.-smoothstep(3.,3.337,elapsed))
+		if sparkle>0.:
+			draw_rect(Rect2(Vector2.ZERO,size),Color(.97,.98,.851,sparkle))
 	if elapsed<.65:
 		return
-	var alpha := smoothstep(.65,1.3,elapsed)*(1.-smoothstep(3.12,3.54,elapsed))
+	var alpha := smoothstep(.65,1.3,elapsed)*(1.-smoothstep(4.21,4.76,elapsed))
 	words("SAME VACUUM.",Vector2(size.x*.5,size.y-157),54,Color(CREAM,alpha),1,DISPLAY,8,Color(INK,alpha))
 	if elapsed>1.82:
 		var second := alpha*smoothstep(1.82,2.1,elapsed)
