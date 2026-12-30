@@ -55,7 +55,7 @@ Look in `dist/art` or pass `-- /absolute/output/folder` to choose another folder
 
 Use at least five 16∶9 gameplay captures at 1920 × 1080 or higher. Show the first small scoop, a tunnel, a find, a powered-up vacuum and a landmark reveal. Keep the more distant destinations and the final discovery a surprise. Keep artwork in the capsule slots. Review the age suitability of every screenshot, marking at least four suitable for all ages if appropriate.
 
-Lead with the tool already working. Show the sale and the first upgrade before jumping to the bigger intakes. For the [gameplay trailer](https://partner.steamgames.com/doc/store/trailer), use 1920 × 1080, 30 fps, high bitrate H.264 and stereo AAC. Check how it reads with sound off.
+Lead with the tool already working. Show the sale and the first upgrade before jumping to the bigger intakes. For the [gameplay trailer](https://partner.steamgames.com/doc/store/trailer), use 1920 × 1080, 30 fps, high bitrate H.264 and stereo AAC. Check how it reads with sound off. See the [gameplay capture guide](../tools/trailer/README.md#store-gameplay-video) for the scripted takes.
 
 Use the 49-second [cinematic trailer](../tools/trailer/README.md) as a second video. It mixes in-game footage with staged close-ups of the models. Leave the last five seconds in. The vacuum coming back on after the title is the tease. The shorter portrait edits are for social posts.
 

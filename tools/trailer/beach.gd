@@ -141,6 +141,14 @@ func ensure(ok:bool, message:String) -> void:
 
 
 func stage(n:int) -> bool:
+	if not load_trip(n):
+		return false
+	game.hud.hide()
+	game._fit_mascot(0)
+	return true
+
+
+func load_trip(n:int) -> bool:
 	game.terrain.flush()
 	var data := Game.Storage.new(args[1].path_join("trip-%03d.sav"%n)).read()
 	if data.is_empty():
@@ -169,8 +177,6 @@ func stage(n:int) -> bool:
 	game.charge = 1
 	game.cooldown = 0
 	game.stream.reset()
-	game.hud.hide()
-	game._fit_mascot(0)
 	print("Trip ",n," ",book.levels,"  cleared ",field.cleared(),"  ",book.stamps.keys())
 	return fails==0
 

@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.trailer import capture, check_motion, edit, shutter, timeline
+from tools.trailer import capture, check_motion, edit, gameplay, shutter, timeline
 
 
 class Edit(unittest.TestCase):
@@ -106,6 +106,19 @@ class Edit(unittest.TestCase):
                 check_motion.check_changes(changes, n)
             with self.assertRaisesRegex(ValueError, "Decoded"):
                 check_motion.check_changes(changes[:-1], n)
+
+    def test_gameplay_capture(self):
+        video = dict(codec_name="mjpeg", color_range="pc", color_space="bt470bg", nb_frames="993",
+                     avg_frame_rate="30/1", width=1920, height=1080)
+        audio = dict(codec_name="pcm_s16le", channels=2, sample_rate="48000", nb_frames="1588800")
+        gameplay.check_source(video, audio)
+        for override in (dict(nb_frames="992"), dict(color_range="tv"), dict(width=1280)):
+            with self.assertRaisesRegex(ValueError, "993 frames"):
+                gameplay.check_source(video | override, audio)
+        with self.assertRaisesRegex(ValueError, "stereo"):
+            gameplay.check_source(video, audio | {"channels": 1})
+        with self.assertRaisesRegex(ValueError, "stereo"):
+            gameplay.check_source(video, audio | {"nb_frames": "1588799"})
 
     def test_ascent_shutter(self):
         self.assertEqual(shutter.COUNT, capture.TAKES["horizon"][2])

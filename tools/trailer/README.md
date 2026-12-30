@@ -54,6 +54,32 @@ film shows the final hit on the weakened sculpture. The capture fails if the
 structure falls early or the final hit fails to finish the challenge.
 
 
+## Store gameplay video
+
+The 33.1 second gameplay video keeps the game HUD and stereo mix. It
+starts on a fresh beach. Vacuum the first duck, sell a $20 haul, buy the
+Seat Sweeper for $15 and head straight back to the sand. The script cuts
+to campaign saves from trips 25, 58, 68 and 70. The last 72 frames put
+the title over a live view of that island.
+
+Use the same `TRIPS` folder as above. Leave the game controls alone and
+disconnect controllers while recording. A real-time frame rate is optional.
+Godot advances two physics steps per frame, even on a slow renderer.
+
+```sh
+python3 tools/trailer/gameplay.py dist/store --fixtures "$TRIPS" --audit
+python3 tools/trailer/gameplay.py dist/store --fixtures "$TRIPS"
+python3 tools/trailer/gameplay.py dist/store --encode dist/store/gameplay.avi --preview
+```
+
+This records a fresh `gameplay.avi` in the output folder and encodes a
+1920 × 1080 MP4. The preview command reuses the recording at 1280 × 720.
+The script creates a temporary copy of the game with Movie Maker's window
+size and JPEG quality set for the shoot. It checks the sale, upgrade,
+flight path, frame count and audio duration. Allow space for the recording,
+project copy, imports and finished video. `--encode` checks the existing
+source and runs the mastering and motion checks without opening Godot.
+
 ## Cinematic close-ups
 
 The insert shots are staged in Blender with the same meshes as the game.
