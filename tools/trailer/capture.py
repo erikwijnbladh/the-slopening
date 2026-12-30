@@ -17,6 +17,7 @@ TAKES = {
     "kaiju": ("park", ["duck"], 178),
     "sweet": ("park", ["sundae"], 84),
     "titles": ("titles", [], 150),
+    "horizon": ("horizon", [], 132),
 }
 
 
@@ -49,7 +50,7 @@ def make_fixtures(engine):
 
 def capture(args, name):
     script, keys, expected = TAKES[name]
-    if args.audit and script == "titles":
+    if args.audit and script in {"titles", "horizon"}:
         return
     folder = args.work.resolve() / name
     files = [str(folder)]
@@ -69,6 +70,8 @@ def capture(args, name):
             files.append("proof")
         elif script == "beach":
             marker = f"Printed {expected} frames, 0 errors"
+        elif script == "horizon":
+            marker = " horizon frames"
         elif script == "park":
             marker = f"Printed {keys[0]} {expected} frames"
         else:
@@ -76,6 +79,11 @@ def capture(args, name):
     print(f"\nRunning {name}", flush=True)
     godot(args.godot, flags + ["--fixed-fps", "30", "--quit-after", "6000",
           "-s", f"tools/trailer/{script}.gd", "--", *files], marker)
+    if script == "horizon" and not args.proof:
+        for i in range(expected):
+            frame = folder / f"horizon-{i:04d}.png"
+            if not frame.is_file():
+                sys.exit(f"Missing frame {frame}")
 
 
 def main():

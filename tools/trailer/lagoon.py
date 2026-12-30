@@ -1,4 +1,4 @@
-"""Last shot, shot at sea level with an animated surface and floating props."""
+"""Title shot at sea level with an animated surface and floating props."""
 
 from math import cos, exp, sin
 
@@ -7,7 +7,6 @@ import numpy as np
 from mathutils import Vector as V
 
 import inserts
-import reflection
 from inserts import st_smooth as ease
 import stage as st
 
@@ -80,6 +79,13 @@ def buoy(at):
 
 
 def lagoon(take):
+    vertical = take == "buoy"
+    if vertical:
+        render = st.S.render
+        render.resolution_y = render.resolution_x * 16 // 9
+        render.use_border = False
+        st.S.camera.data.sensor_fit = 'VERTICAL'
+        st.S.camera.data.sensor_height = 36
     sun = (-.315,.338,-1.24)
     st.sky(1.02,sun)
     st.sun(sun,5.67,"ffe8b7",2.84)
@@ -98,14 +104,16 @@ def lagoon(take):
     st.prop("palm",(-1.85,-.54,-2.62),(0,4,-9),.29)
     floatie = st.add_obj("The last survivor")
     duck, shades = buoy(floatie)
-    satellite = reflection.rig(shades)
 
     def frame(i):
+        # Keep the cadence of the waves and the impact of the shades.
+        # In the short, the turn towards the camera begins much earlier.
         u = i/149.0
         t = i/30.0
         drift = .84*ease((i+12)/72)+.16*u
         # The glasses drop on the sting and rebound against the beak.
-        fall = ease((i-20)/11)
+        fall = ease((i-13)/18) if vertical else ease((i-20)/11)
+        high = 1.12 if vertical else .413
         bounce = exp(-.213*max(0,i-31))*sin(max(0,i-31)*.684)
         nod = sin(2.79*t)
         at = V((.215+.0085*sin(t*2.7),.015+.009*nod+.0032*sin(7.5*t)-.018*bounce,
@@ -114,13 +122,21 @@ def lagoon(take):
         st.pose(floatie,at,(1.92+2.5*nod+5.9*bounce,2.3*sin(t),roll),1,i)
         tilt = 6.1+2.2*sin(3.13*t)+5.7*bounce
         turn = -43+17.1*ease((i-45)/51)-6.4*ease((i-96)/42)
+        if vertical:
+            turn = -40+14.1*ease((i-21)/27)-6.4*ease((i-50)/20)
         st.pose(duck,(.009,.143+.0031*sin(3.38*t),.004),(tilt,turn,2.57+3.8*nod),1,i)
-        st.pose(shades,(0,.107+.413*(1-fall)+.017*abs(bounce),.157+.052*(1-fall)),
+        st.pose(shades,(0,.107+high*(1-fall)+.017*abs(bounce),.157+.052*(1-fall)),
                 (-2.4-18*(1-fall)-4.5*bounce,0,-13*(1-fall)+6.2*bounce),.636,i)
         st.pose(boat,(-3.92+.83*u,-.053+.021*sin(t*1.9),-12.31),(1.2,-61,4*nod),.157,i)
         eye = V((.056-.11*drift,.089+.142*drift,1.485-.195*drift))
         center = V((-.013,.191-.027*drift,0))
-        satellite(i,eye)
+        if vertical:
+            # Frame the duck below the wordmark in the portrait camera.
+            eye = V((.14-.104*drift,.133+.102*drift,1.486-.177*drift))
+            center = V((.183,.344-.017*drift,0))
+            st.lens(eye,center,42.2+.67*drift,at+V((-.061,.223,.126)),7.8,
+                    -2.57+4.18*drift-.72*sin(t*1.27),i)
+            return
         st.lens(eye,center,47.9+1.93*drift,at+V((-.061,.223,.126)),7.1,
                 -2.57+4.18*drift-.72*sin(t*1.27),i)
 
@@ -129,5 +145,5 @@ def lagoon(take):
 
 
 if __name__ == "__main__":
-    inserts.SHOTS = {"lagoon":(lagoon,150)}
+    inserts.SHOTS = {"lagoon":(lagoon,150),"buoy":(lagoon,71)}
     inserts.main()

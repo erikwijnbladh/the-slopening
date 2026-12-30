@@ -6,7 +6,10 @@ import struct
 import subprocess
 import sys
 
-from timeline import CAPTIONS, FPS, FRAMES, HEIGHT, SCOPE, WIDTH, cuts
+if __package__:
+    from .timeline import BLACK_IN, BLACK_OUT, CAPTIONS, FPS, FRAMES, HEIGHT, SCOPE, WIDTH, cuts, picture_count
+else:
+    from timeline import BLACK_IN, BLACK_OUT, CAPTIONS, FPS, FRAMES, HEIGHT, SCOPE, WIDTH, cuts, picture_count
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
@@ -81,6 +84,7 @@ def sources(shot):
 
 
 def inputs(work, shot, count):
+    count = picture_count(shot, shot.start + count)
     for folder, slug in sources(shot):
         for i in range(shot.first, shot.first + count):
             yield work / folder / f"{slug}-{i:04d}.png"
@@ -92,6 +96,8 @@ def treatment(shot):
         # the card at right so the next cut can match the new tool in hand.
         crop = "1008:567:176:8" if shot.slug == "buy" and not shot.first else "1216:684:704:62"
         return f"crop={crop},scale={WIDTH}:{HEIGHT}:flags=lanczos,setsar=1,{SHOP}"
+    if shot.slug == "horizon":
+        return "vibrance=intensity=.108,vignette=angle=PI/10"
     return TABLETOP if shot.folder == "reels" else BEACH
 
 
@@ -99,7 +105,15 @@ def filters(shot):
     graph = f"[0:v]format=rgb24,{treatment(shot)},format=rgb24"
     if shot.slug == "lagoon":
         graph += "[plate];[plate][1:v]overlay=shortest=1:format=rgb:alpha=straight,format=rgb24"
-    return graph + "," + MATTE + ",setsar=1[out]"
+    graph += "," + MATTE
+    if shot.slug == "lagoon":
+        graph += ",fade=t=out:start_frame=140:nb_frames=9"
+    if shot.slug == "horizon":
+        # A breath after the gag, a six-frame fade up, then hard out on
+        # the motor. Never use copies of a moving shot to pad the edit.
+        graph += (f",trim=end_frame={picture_count(shot, FRAMES)},fade=t=in:start_frame=0:nb_frames=6,"
+                  f"tpad=start_mode=add:start={BLACK_IN}:stop={BLACK_OUT}:stop_mode=add")
+    return graph + ",setsar=1[out]"
 
 
 def conform(work, folder, shot, count, threads):
@@ -163,8 +177,7 @@ def master(playlist, out, threads, preview, clean):
     chain = [f"setpts=N/({FPS}*TB)", "format=rgb24"]
     if not clean:
         chain.extend(subtitle_filters())
-    chain += [f"fade=t=out:start_frame={FRAMES-10}:nb_frames=9",
-              f"scale={width}:{height}:flags=lanczos:out_range=tv:out_color_matrix=bt709",
+    chain += [f"scale={width}:{height}:flags=lanczos:out_range=tv:out_color_matrix=bt709",
               "format=yuv420p"]
     if preview:
         rate = ["-crf", "20", "-maxrate", "6550k", "-bufsize", "10M", "-preset", "fast"]

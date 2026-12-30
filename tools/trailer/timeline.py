@@ -2,7 +2,8 @@
 from dataclasses import dataclass
 
 FPS = 30
-FRAMES = 44 * FPS
+FRAMES = 49 * FPS
+BLACK_IN, BLACK_OUT = 10, 8
 SCOPE = 84
 WIDTH, HEIGHT = 1920, 1080
 
@@ -40,6 +41,7 @@ SHOTS = (
     Shot(992, "kaiju", "duck-fall"),
     Shot(1063, "dig", "returning"),
     Shot(1170, "reels", "lagoon"),
+    Shot(1320, "horizon", "horizon"),
 )
 
 CAPTIONS = (
@@ -50,6 +52,12 @@ CAPTIONS = (
 )
 
 
+def picture_count(shot, stop):
+    """Count photographed frames. Only the very last shot has black leader and tail."""
+    length = stop - shot.start
+    return length - BLACK_IN - BLACK_OUT if shot.slug == "horizon" else length
+
+
 def cuts():
     for index, shot in enumerate(SHOTS):
         stop = SHOTS[index + 1].start if index + 1 < len(SHOTS) else FRAMES
@@ -58,5 +66,6 @@ def cuts():
 
 if __name__ == "__main__":
     for shot, stop in cuts():
+        count = picture_count(shot, stop)
         print(f"{shot.start/FPS:6.2f}s  {shot.start:04d}..{stop-1:04d}  "
-              f"{shot.folder}/{shot.slug}  {shot.first:04d}..{shot.first+stop-shot.start-1:04d}")
+              f"{shot.folder}/{shot.slug}  {shot.first:04d}..{shot.first+count-1:04d}")

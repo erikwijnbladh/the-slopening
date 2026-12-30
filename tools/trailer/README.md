@@ -39,6 +39,7 @@ and completion markers. It prints a running count of the PNGs.
 | `sweet` | 84 | Cut the last support under the sundae. |
 | `kaiju` | 178 | Reveal the duck, aim at its base and bring it down. |
 | `titles` | 150 | Render the animated logo, highlights and glints onto transparency. |
+| `horizon` | 132 | Pull back from the Drift Inn, break through cloud and raise the original vacuum. |
 
 `beach.gd` runs the game in test mode with scripted inputs and camera moves.
 It hides the HUD and uses the real upgrade screen. The first haul pays $29,
@@ -84,10 +85,11 @@ Use a fresh output directory for a new version of a shot. The full sequence
 is expensive on CPU. Use `--test` with specific frame numbers to check a
 camera or lighting change before committing to the render.
 
-For the last shot, `reflection.py` places a tiny striped planet, rings and a
-star field along the reflected viewing ray. Curved mirrors sit inside the
-duck's frames. The camera never sees the miniature directly. The first
-reflections arrive as the duck turns back, just before the last squeak.
+The duck and glasses move on every frame of the title shot. After the
+announcement and squeak, leave a beat of black. The final camera move
+uses the game's launch code in `src/orbit/ascent.gd` with a wider gap
+between the headlands. The original tool rises into view just before the
+motor comes back. Cut to black on the first rev.
 
 
 ## Editing and sound
@@ -96,7 +98,7 @@ Use FFmpeg and ffprobe 7.1 with libx264, libfreetype and drawtext. The
 finished 48 kHz stereo mix in `mix.m4a` includes the music, announcement,
 motor, surf, shop and destruction effects. The trailer uses an original
 score and voice made with OpenAI Sound. See `timeline.py` for the
-frame-accurate edit. There are 24 shots and 1,320 frames at 30 fps.
+frame-accurate edit. There are 25 shots and 1,470 frames at 30 fps.
 
 ```sh
 python3 tools/trailer/timeline.py
