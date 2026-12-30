@@ -1,4 +1,4 @@
-"""Make desktop playtest archives with the engine and font notices included.
+"""Make desktop playtest archives with the engine, font and map notices included.
 
 Use Python 3.10+ and Godot 4.7.2 with matching official export templates.
 No account, signing credentials or store upload required.
@@ -77,7 +77,7 @@ def player_notes(target):
         "macOS": "The Mac playtest has an ad-hoc signature and is not notarized.",
     }
     return (f"THIS BEACH SUCKS   ·   Playtest {version()}\n\n" + launch[target] + "\n" + signing[target] +
-            "\n\n" + guide() + "Engine and font notices are in the licenses folder.\n")
+            "\n\n" + guide() + "Engine, font and map notices are in the licenses folder.\n")
 
 
 def archive(target, exported, output):

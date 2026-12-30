@@ -4,8 +4,8 @@ config_version=5
 [application]
 
 config/name="This Beach Sucks"
-config/description="Start with a pocket vacuum. Sell the sand. Uncover the island."
-config/version="0.9.1"
+config/description="Vacuum sand, sell it and buy a bigger nozzle. The beach is just the beginning."
+config/version="0.10.0"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene="res://main.tscn"
 config/icon="res://assets/icon.svg"

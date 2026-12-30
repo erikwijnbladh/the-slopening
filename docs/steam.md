@@ -4,7 +4,7 @@
 
 ## Short description
 
-Vacuum up a beach. Sell the sand. Buy a bigger vacuum. Dig tunnels through the dunes and find out how an entire holiday resort ended up under your feet.
+Vacuum up a beach. Sell the sand. Buy a bigger vacuum. Dig through dunes, uncover a buried resort and ask the guy at the shack why he sells a hose that reaches orbit.
 
 ## About this game
 
@@ -16,7 +16,9 @@ The hotel is missing. The ice cream cart is missing. You have a handheld vacuum,
 
 **Reopen the resort.** Follow the tips of umbrellas and the signs sticking out of the sand. Find six buried landmarks, track down twelve lost souvenirs and try to get a beach ball into the pool. You can even clip your favourite souvenir onto your vacuum.
 
-- 33 upgrades across five equipment lines
+**Try the long hose.** Your first purchase comes with a free extension. Look down at the little island you just left. Now point the nozzle at a coastline and pull the trigger.
+
+- 33 beach upgrades and 42 more in orbit
 - A map that changes as you dig
 - Three bonus sand sculptures to bring down in as few scoops as possible
 - Three independent autosave slots
@@ -51,13 +53,15 @@ Look in `dist/art` or pass `-- /absolute/output/folder` to choose another folder
 
 ### Screenshots and video
 
-Use at least five 16∶9 gameplay captures at 1920 × 1080 or higher. Show the first small scoop, a tunnel, a find, a powered-up vacuum and a landmark reveal. Keep artwork in the capsule slots. Review the age suitability of every screenshot, marking at least four suitable for all ages if appropriate.
+Use at least five 16∶9 gameplay captures at 1920 × 1080 or higher. Show the first small scoop, a tunnel, a find, a powered-up vacuum and a landmark reveal. Keep the more distant destinations and the final discovery a surprise. Keep artwork in the capsule slots. Review the age suitability of every screenshot, marking at least four suitable for all ages if appropriate.
 
 Lead with the tool already working. Show the sale and the first upgrade before jumping to the bigger intakes. For the [gameplay trailer](https://partner.steamgames.com/doc/store/trailer), use 1920 × 1080, 30 fps, high bitrate H.264 and stereo AAC. Check how it reads with sound off.
 
+Use the 49-second [cinematic trailer](../tools/trailer/README.md) as a second video. It mixes in-game footage with staged close-ups of the models. Leave the last five seconds in. The vacuum coming back on after the title is the tease. The shorter portrait edits are for social posts.
+
 ### Content survey draft for review
 
-> AI tools assisted with development, including code, text, interface design and scripts for modelling the game's 3D objects and rendering its artwork. The music and sound effects were made with OpenAI Sound. The game runs locally and uses no live generative AI.
+> AI tools assisted with development, including code, text, interface design and scripts for modelling the game's 3D objects and rendering its artwork. The music, sound effects and the trailer’s announcer were made with OpenAI Sound. The game runs locally and uses no live generative AI.
 
 Review the final contents, rights and current [Steamworks Content Survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) before submitting. Include the notices supplied with the game in each distribution.
 
@@ -83,7 +87,7 @@ Set the matching OS filters in Steamworks, include the depots in the testing pac
 
 ### Save files and optional Auto-Cloud
 
-The game uses [Godot’s default data directory](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html). Each of `island.sav`, `island2.sav` and `island3.sav` includes the terrain, inventory, pose and sculpture records for one beach.
+The game uses [Godot’s default data directory](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html). Each of `island.sav`, `island2.sav` and `island3.sav` includes the terrain, inventory, pose, sculpture records and progress in space for one beach.
 
 For [Steam Auto-Cloud](https://partner.steamgames.com/doc/features/cloud), test a cross-platform rule with pattern `island*.sav` and recursion off. Use the Windows path as the root with macOS and Linux overrides. Keep the capitalization shown here.
 
@@ -99,5 +103,5 @@ This leaves backups, retired saves and machine settings local. The current game 
 
 - Verify the name and publishing rights, complete Steamworks onboarding and create the app. Confirm pricing, release dates and required waiting periods with the publishing account.
 - Run a clean install through Steam on every advertised platform. Check launch options, upgrades, controller input, saves, ending and uninstall behaviour. Sign builds where appropriate. Verify macOS signing and notarization on a clean Mac.
-- Have fresh players start without instructions. Watch for the first sale, whether they can find their excavation again and how long it takes to clear the island. Benchmark large collapses on the machines used to set minimum and recommended specs.
+- Have fresh players start without instructions. Watch for the first sale, whether they can find their excavation again, when they try the long hose and how often they buy upgrades. Test saving and switching between the beach and orbit. Benchmark large collapses on the machines used to set minimum and recommended specs.
 - Review store previews and the depot contents. Advertise only tested features. Steam achievements and Steam Cloud are unconfigured. Leave time for [Valve's store and build review](https://partner.steamgames.com/doc/store/review_process) and any fixes.

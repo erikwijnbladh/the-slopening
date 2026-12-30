@@ -1,6 +1,6 @@
 # This Beach Sucks
 
-You have a pocket vacuum. Someone has buried an entire holiday resort in sand. Fortunately the little shack by the water will pay for every scoop.
+There’s a holiday resort buried under this beach. The shack by the water pays for every scoop. Start with a pocket vacuum, sell the sand and buy a wider nozzle. Keep going until the whole island fits in the viewfinder.
 
 ![Pulling a rubber duck out of the first dune with the Crumb Catcher](docs/first-look.png)
 
@@ -43,6 +43,29 @@ You can also catch a beach ball with the vacuum and release it to launch. Try la
 
 The game autosaves to the selected slot. Each of the three slots keeps its own terrain, upgrades, finds and position. A previous save is kept as a backup. Options include a toggle for the vacuum, reduced camera motion, vertical look inversion, view angle, graphics quality and separate volume controls.
 
+## A longer hose
+
+Buy any upgrade at the cash shack to unlock **Launch into orbit**. Select it in the shop, on the title screen or in the pause menu. The shortcut in the shop is **Tab** or **View**. You can leave a half-finished tunnel and come back to it later.
+
+| Action | Keyboard and mouse | Controller |
+| --- | --- | --- |
+| Aim | Mouse | Right stick |
+| Spin | WASD or middle drag | Left stick |
+| Spin faster | Hold Shift | Hold left stick in |
+| Vacuum | Left mouse | RT |
+| Power surge after unlocking | Right mouse | LT |
+| Zoom | Space or scroll | A |
+| Find more material | Tap R | Tap Y |
+| Sell and upgrade | E | X |
+| Controls | Tab | View |
+| Pause | Esc | Menu |
+
+Hold the vacuum over one patch to strip off three layers. The deeper layers pay more. Try pulling a building off the surface, then spin the world under the nozzle to carve a trench. Press **E** or **X** anywhere in orbit to sell. Prices here are in millions. Your beach cash and your orbital earnings stay separate.
+
+Clear **94%** of a world, release the vacuum and press it again to pull out the core. Follow the prompts on the report. If you run out of places to aim, tap **R** or **Y** to find more.
+
+Choose **Return to the beach** in the pause menu to go back to your island. Each save slot remembers your view, cargo, purchases and the holes you made in space.
+
 ## Sculpture park
 
 After the final sweep, select **Sculpture park** on the resort report. You can reopen the report at the shack. Clear 96% of a sculpture in as few scoops as possible. You get the biggest nozzle, unlimited bin space, flight and three power surges. Aim for supports to bring a whole section down in one go.
@@ -51,17 +74,19 @@ Fort Bucket is available when the resort reopens. Collect six souvenirs to unloc
 
 ## Development
 
+The [trailer guide](tools/trailer/README.md) covers the scripted game cameras, Blender close-ups, captions, sound mix and video export.
+
 See the [Steam page draft and artwork guide](docs/steam.md) for copy, capsule generation, [local SteamPipe staging](docs/steam.md#stage-a-local-steampipe-preview) and release checks.
 
 To make desktop playtest archives, install the matching Godot export templates and run `python3 tools/package.py` from the repository root. Add `--target Windows`, `--target Linux` or `--target macOS` to build one platform. The script writes zip files under `dist/`. The standalone game and its data belong together. The Windows playtest is unsigned. The universal Mac build uses ad-hoc signing and has no Apple notarization.
 
 ### Testing
 
-Run `python3 tools/check.py` from the checkout with Python 3.10+ and Godot on your PATH. The runner imports assets, checks the exit code and looks for engine errors and a completion message for each test. The default suite includes the first trip, terrain, controls, save recovery, ending and sculpture park. Add `--only first_trip park` to select tests.
+Run `python3 tools/check.py` from the checkout with Python 3.10+ and Godot on your PATH. The runner imports assets, checks the exit code and looks for engine errors and a completion message for each test. The default suite covers the first trip, terrain, controls, save recovery, ending, sculpture park and the journey from the beach into space. Add `--only first_trip park` to select tests. Use `--only grid orbit targets flight cosmos outer` for the globe geometry, economy, camera picking, saves and replay.
 
 For the longer campaign checks, run `python3 tools/check.py --full`. This adds three simulations of the upgrade economy and a full beach sweep through the actual camera, physics raycasts, mesh rebuilds, purchases and final settlement. The test scripts camera positions and shopping choices. The timing estimates are for tuning. Actual play time depends on how you explore.
 
-Run `python3 -m unittest discover -s tests` for the offline packaging and SteamPipe staging checks.
+Run `python3 -m unittest discover -s tests` for the offline packaging, SteamPipe staging and trailer checks.
 
 To run just one Godot script after import, use `godot --headless --fixed-fps 60 -s tests/first_trip.gd`. For one shopping strategy, use `godot --headless -s tests/economy.gd -- 0` with `0`, `1` or `2`.
 
@@ -69,7 +94,8 @@ To run just one Godot script after import, use `godot --headless --fixed-fps 60 
 
 - [Sand](src/world/sand.gd) stores a 3D density field and detects cave-ins. [Terrain](src/world/terrain.gd) rebuilds the changed chunks and their collision shapes.
 - [Career](src/play/career.gd) contains the prices, volumes, upgrade curves and earnings.
+- [Orbit](src/orbit) contains the launch, spherical terrain, orbital shop, star catalogues and the last assignment. The [map converter](tools/art/earth.py) rebuilds the coastal data from [Natural Earth](licenses/Natural-Earth.txt).
 - [Art tools](tools/art) rebuild the included models using Blender 4.3.2. Run `blender -b -t 4 --factory-startup --python-exit-code 1 -P tools/art/build.py` from the checkout. This overwrites the generated models.
 - For the shop previews, append `-- catalog` to the Blender command above. Run `godot --audio-driver Dummy -s tools/catalog.gd` with a display to recreate [the equipment sheet](assets/catalog.png). Only the PNG needs to ship. The temporary meshes go to `build/catalog/`.
 - Rebuild the [sand sculptures](tools/sculptures.gd) with `godot --headless -s tools/sculptures.gd`. Each compressed resource holds an editable volume, the original surface heights and the starting collision map.
-- The [licenses](licenses) directory contains Godot and font notices. Music and sound effects were made with OpenAI Sound. The art tools generate the original models for this game.
+- The [licenses](licenses) directory contains the Godot, font and map notices. Music and sound effects were made with OpenAI Sound. The art tools generate the original models for this game.
