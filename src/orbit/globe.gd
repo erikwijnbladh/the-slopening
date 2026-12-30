@@ -9,7 +9,6 @@ const Art := preload("res://src/world/art.gd")
 const NOISE := preload("res://assets/noise.png")
 const COLORS := [Color("46b2ff"),Color("ffb365"),Color("ff930a")]
 const RELICS := ["beach_ball","float","find_duck"]
-static var geography: ImageTexture
 var atlas := ImageTexture.new()
 var paint := ShaderMaterial.new()
 var air := ShaderMaterial.new()
@@ -45,10 +44,6 @@ static func _shader(material: ShaderMaterial, shader: Shader) -> void:
 func build(contract: Contract) -> void:
 	job = contract
 	grid = Grid.shared()
-	if not geography:
-		var mip := Grid.MAP.duplicate() as Image
-		mip.generate_mipmaps()
-		geography = ImageTexture.create_from_image(mip)
 	atlas.set_image(Image.create_empty(Grid.ATLAS,Grid.ATLAS,false,Image.FORMAT_R8))
 	_shader(sky_mat,preload("res://assets/shaders/orbit_sky.gdshader"))
 	stars.background_mode = Environment.BG_SKY
@@ -61,14 +56,14 @@ func build(contract: Contract) -> void:
 	stars.ambient_light_energy = .41
 	stars.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_shader(paint,preload("res://assets/shaders/planet.gdshader"))
-	paint.set_shader_parameter("relief",geography)
+	paint.set_shader_parameter("relief",Grid.relief())
 	paint.set_shader_parameter("excavation",atlas)
 	_shader(air,preload("res://assets/shaders/atmosphere.gdshader"))
 	_shader(ice,preload("res://assets/shaders/belt.gdshader"))
 	ice.set_shader_parameter("excavation",atlas)
 	add_child(ball)
 	ball.add_child(towns)
-	ground.mesh = grid.geometry()
+	ground.mesh = grid.mesh
 	_model(ball,ground,paint)
 	belt.mesh = _rings()
 	_model(ball,belt,ice)

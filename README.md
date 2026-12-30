@@ -94,7 +94,7 @@ To run just one Godot script after import, use `godot --headless --fixed-fps 60 
 
 - [Sand](src/world/sand.gd) stores a 3D density field and detects cave-ins. [Terrain](src/world/terrain.gd) rebuilds the changed chunks and their collision shapes.
 - [Career](src/play/career.gd) contains the prices, volumes, upgrade curves and earnings.
-- [Orbit](src/orbit) contains the launch, spherical terrain, orbital shop, star catalogues and the last assignment. The [map converter](tools/art/earth.py) rebuilds the coastal data from [Natural Earth](licenses/Natural-Earth.txt).
+- [Orbit](src/orbit) contains the launch, spherical terrain, orbital shop, star catalogues and the last assignment. The [map converter](tools/art/earth.py) rebuilds the coastal data from [Natural Earth](licenses/Natural-Earth.txt). After updating the map, run `godot --headless -s tools/globe.gd` to rebuild the playable globe. The grid test compares all 10,242 tiles and the rendered surface against a fresh subdivision.
 - [Art tools](tools/art) rebuild the included models using Blender 4.3.2. Run `blender -b -t 4 --factory-startup --python-exit-code 1 -P tools/art/build.py` from the checkout. This overwrites the generated models.
 - For the shop previews, append `-- catalog` to the Blender command above. Run `godot --audio-driver Dummy -s tools/catalog.gd` with a display to recreate [the equipment sheet](assets/catalog.png). Only the PNG needs to ship. The temporary meshes go to `build/catalog/`.
 - Rebuild the [sand sculptures](tools/sculptures.gd) with `godot --headless -s tools/sculptures.gd`. Each compressed resource holds an editable volume, the original surface heights and the starting collision map.

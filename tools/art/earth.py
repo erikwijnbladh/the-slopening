@@ -5,6 +5,7 @@ shapefiles as described in licenses/Natural-Earth.txt. From the project root:
 
 python3 tools/art/earth.py /path/to/land.zip /path/to/lakes.zip /tmp/fields.bin
 godot --headless -s tools/art/earth.gd -- /tmp/fields.bin
+godot --headless -s tools/globe.gd
 
 Longitudes on the seam are adjacent. Each sample stores distance to the
 nearest beach, a mountain weight and an arid climate weight, in that order.

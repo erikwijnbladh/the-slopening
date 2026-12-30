@@ -17,7 +17,6 @@ var saved_sun: Array
 var fill: DirectionalLight3D
 var fringe := ShaderMaterial.new()
 var sea: Material
-var map: ImageTexture
 var vertical := false
 var _headlands: Dictionary[MeshInstance3D,Material] = {}
 var _birds: Array[Node3D] = []
@@ -33,14 +32,11 @@ func build(home: Island, portrait := false) -> void:
 	var location := Grid.at_degrees(Landmarks.PORT.x,Landmarks.PORT.y)
 	var east := Vector3.UP.cross(location).normalized()
 	var south := east.cross(location)
-	var survey := Grid.MAP.duplicate() as Image
-	survey.generate_mipmaps()
-	map = ImageTexture.create_from_image(survey)
 	paint.shader = preload("res://assets/shaders/stratosphere.gdshader")
 	paint.set_shader_parameter("to_map",Basis(east,location,south))
 	paint.set_shader_parameter("planet",PLANET)
 	paint.set_shader_parameter("noise_tex",Island.NOISE)
-	paint.set_shader_parameter("relief",map)
+	paint.set_shader_parameter("relief",Grid.relief())
 	air.background_mode = Environment.BG_SKY
 	air.sky = Sky.new()
 	air.sky.radiance_size = Sky.RADIANCE_SIZE_32
