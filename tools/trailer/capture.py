@@ -21,6 +21,14 @@ TAKES = {
 }
 
 
+PORTRAIT = {
+    "phone": ("vertical", ["sale", "tunnel"], 240),
+    "tower": ("tower", ["duck"], 155),
+    "lettering": ("titles", ["phone"], 71),
+    "flight": ("horizon", ["phone"], 132),
+}
+
+
 def godot(engine, args, marker=""):
     """Fail on script errors even when the frame limit causes a clean exit."""
     process = subprocess.Popen(
@@ -49,30 +57,34 @@ def make_fixtures(engine):
 
 
 def capture(args, name):
-    script, keys, expected = TAKES[name]
+    vertical = name in PORTRAIT
+    script, keys, expected = (PORTRAIT if vertical else TAKES)[name]
+    beach = script in ("beach", "vertical")
     if args.audit and script in {"titles", "horizon"}:
         return
     folder = args.work.resolve() / name
     files = [str(folder)]
-    if script == "beach":
+    if beach:
         files.append(str(args.fixtures or "-"))
     files += keys
 
     if args.audit:
         flags = ["--headless"]
         files[0] = "audit"
-        marker = "Printed 0 frames, 0 errors" if script == "beach" else "collapse "
+        marker = "Printed 0 frames, 0 errors" if beach else "collapse "
     else:
-        flags = ["--audio-driver", "Dummy", "--disable-vsync", "--windowed",
-                 "--resolution", "768x432" if args.proof else "1920x1080"]
+        size = "768x432" if args.proof else "1920x1080"
+        if vertical:
+            size = "432x768" if args.proof or script == "titles" else "1080x1920"
+        flags = ["--audio-driver", "Dummy", "--disable-vsync", "--windowed", "--resolution", size]
         marker = "Printed "
         if args.proof:
             files.append("proof")
-        elif script == "beach":
+        elif beach:
             marker = f"Printed {expected} frames, 0 errors"
         elif script == "horizon":
             marker = " horizon frames"
-        elif script == "park":
+        elif script in ("park", "tower"):
             marker = f"Printed {keys[0]} {expected} frames"
         else:
             marker = f"Printed {expected} title frames"
@@ -92,7 +104,9 @@ def main():
     parser.add_argument("--godot", default=shutil.which("godot") or "godot4")
     parser.add_argument("--skip-import", action="store_true")
     parser.add_argument("--fixtures", type=Path, help="reuse the campaign directory from a previous sweep")
-    parser.add_argument("--only", choices=TAKES, nargs="+", help="capture selected shot folders")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--only", choices=[*TAKES, *PORTRAIT], nargs="+", help="capture selected folders")
+    group.add_argument("--phone", action="store_true", help="shoot the portrait short and tease")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--proof", action="store_true", help="write only key frames in work/proof")
     mode.add_argument("--audit", action="store_true", help="check the gameplay headlessly, without PNGs")
@@ -101,8 +115,8 @@ def main():
         args.work = args.work / "proof"
     if not args.skip_import:
         godot(args.godot, ["--headless", "--import"])
-    names = args.only or TAKES.keys()
-    if set(names) & {"bills", "dig", "treats"}:
+    names = args.only or (PORTRAIT if args.phone else TAKES).keys()
+    if set(names) & {"bills", "dig", "treats", "phone"}:
         if not args.fixtures:
             args.fixtures = make_fixtures(args.godot)
         args.fixtures = args.fixtures.resolve()

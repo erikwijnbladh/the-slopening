@@ -10,6 +10,7 @@ var viewport := SubViewport.new()
 
 class Lettering extends Drawing:
 	var frame := 0
+	var vertical := false
 
 	func reveal(start:float,duration:float) -> float:
 		var u:=clampf((frame-start)/duration,0,1)-1
@@ -26,6 +27,9 @@ class Lettering extends Drawing:
 		var b:=a+deg_to_rad(turn)
 		var unit:=1.795+.015*sin(frame/19.0)
 		var p:=Vector2(492,519)+Vector2(0,6.6*sin(frame/19.0))
+		if vertical:
+			unit=1.891+.023*sin(frame/19.0)
+			p=Vector2(494,519)+Vector2(0,6.6*sin(frame/19.0))
 		var pos:=p+((at+slide-Vector2(216,141))*unit).rotated(a)-(at*unit*s).rotated(b)
 		draw_set_transform(pos,b,unit*s)
 
@@ -64,6 +68,15 @@ class Lettering extends Drawing:
 			words(line,pos,149,CREAM if i==0 else GOLD,0,DISPLAY,10,INK)
 		draw_set_transform(Vector2.ZERO)
 		# A quick catchlight on the shades and on the two enamel edges.
+		if vertical:
+			spark(Vector2(280,1012),35,14,54)
+			spark(Vector2(628,1001),38,11,30)
+			spark(Vector2(818,188),23,18,53)
+			spark(Vector2(576,767),48,14,44)
+			spark(Vector2(735,1027),54,11,45)
+			spark(Vector2(120,387),57,13,39)
+			spark(Vector2(309,1493),65,16,32)
+			return
 		spark(Vector2(1291,312),37,16,56)
 		spark(Vector2(1735,391),42,11,30)
 		spark(Vector2(876,728),30,16,55)
@@ -99,7 +112,8 @@ func go() -> void:
 		quit(1)
 		return
 	var proof:=args.has("proof")
-	var extent:=Vector2i(1920,1080)
+	var vertical:=args.has("phone")
+	var extent:=Vector2i(1080,1920) if vertical else Vector2i(1920,1080)
 	viewport.size=extent if proof else extent*2
 	viewport.size_2d_override=extent
 	viewport.size_2d_override_stretch=true
@@ -108,10 +122,13 @@ func go() -> void:
 	viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
 	var art:=Lettering.new()
+	art.vertical=vertical
 	viewport.add_child(art)
 	var printed:=0
 	var keys:=[0,5,11,16,23,29,37,48,70,97,119,145]
-	for i in LENGTH:
+	if vertical:
+		keys=[0,5,11,16,20,23,26,29,31,35,37,44,48,52,54,60,65,69]
+	for i in (71 if vertical else LENGTH):
 		if proof and not i in keys:
 			continue
 		art.frame=i

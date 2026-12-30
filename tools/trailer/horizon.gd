@@ -54,9 +54,8 @@ func go() -> void:
 	tool.mascot.fit(0)
 	var printed := 0
 	var keys := [0,6,12,22,32,41,48,54,60,67,75,82,91,99,106,114,122,127,131]
-	var count := 88 if vertical else LENGTH
-	for i in count:
-		var step := i*1.5 if vertical else float(i)
+	for i in LENGTH:
+		var step := float(i)
 		var t := step/30.
 		shoot.frame(camera,t)
 		var go_up := smoothstep(86.,115.,step)
@@ -68,7 +67,7 @@ func go() -> void:
 		tool.tick(1./30.,game.player,running,0.)
 		if running and step<122:
 			tool.kick = .86
-		if proof and not roundi(step) in keys and not i in keys:
+		if proof and not i in keys:
 			continue
 		var file := args[0].path_join("horizon-%04d.png"%i)
 		if FileAccess.file_exists(file) and not proof:

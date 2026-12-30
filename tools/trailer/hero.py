@@ -108,6 +108,13 @@ def arms(take):
 
 def mascot(take):
     """From the teal pinstripe to a close up at eye level with the souvenir."""
+    vertical = take == "spring"
+    if vertical:
+        render = st.S.render
+        render.resolution_y = render.resolution_x * 16 // 9
+        render.use_border = False
+        st.S.camera.data.sensor_fit = "VERTICAL"
+        st.S.camera.data.sensor_height = 32
     sun = (.68,.86,-1)
     st.sky(.94,sun)
     st.sun(sun,4.7,"ffdc99",3.9)
@@ -132,11 +139,16 @@ def mascot(take):
         eye = p+V((sin(theta)*d,.056-.079*ease(t),cos(theta)*d))
         target = p+V((-.009+.005*t,-.017+.023*ease(t*1.22),0))
         focus = p+V((-.023,.004,.014))
-        st.lens(eye,target,49.8-3.85*t,focus,8.2,-11.2+7*ease(t),i)
+        lens = 49.8-3.85*t
+        if vertical:
+            target.x -= .0043*ease((t-.32)/.67)
+            lens *= 1-.286*ease((t-.24)/.76)
+        st.lens(eye,target,lens,focus,8.2,-11.2+7*ease(t),i)
 
     return frame
 
 
 if __name__ == "__main__":
-    inserts.SHOTS = {"leaf":(arms,15),"pump":(arms,15),"bug":(arms,31),"mascot":(mascot,35)}
+    inserts.SHOTS = {"leaf":(arms,15),"pump":(arms,15),"bug":(arms,31),"mascot":(mascot,35),
+                     "spring":(mascot,35)}
     inserts.main()
