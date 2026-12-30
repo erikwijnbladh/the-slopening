@@ -12,6 +12,8 @@ var start := 0.0
 var first := true
 var shopping := [0,1,2,3]
 var detail := false
+var visits := 0
+var last_purchase := 0.0
 
 
 func _initialize() -> void:
@@ -19,6 +21,7 @@ func _initialize() -> void:
 	detail = "log" in args
 	if "cheapest" in args:
 		shopping = [1,3,2,0]
+	test_sales()
 	test_picks()
 	test_restore()
 	job.entered = true
@@ -30,6 +33,36 @@ func _initialize() -> void:
 	test_restore()
 	print("Vacuumed the whole solar route in %d pulls and %d sales. %.1f scripted minutes."%[job.pulls,job.sales,elapsed/60])
 	quit()
+
+
+func test_sales() -> void:
+	var test := Contract.new()
+	assert(test.next_upgrade()==29)
+	test.take_tile(0,1)
+	assert(test.auto_sell()==0 and test.cargo==1)
+	# With the first four parts installed it takes multiple bins to buy
+	# the next part. On the exact price boundary the choice is manual.
+	test.ranks.assign([1,1,1,1])
+	assert(test.next_upgrade()==164)
+	for i in range(1,test.capacity()):
+		test.take_tile(i,1)
+	assert(test.auto_sell()==83 and test.cash==83 and test.cargo==0)
+	assert(not test.auto_sell())
+	test.cash = 81
+	for i in range(test.capacity(),2*test.capacity()):
+		test.take_tile(i,1)
+	assert(not test.auto_sell() and test.cash==81 and test.pay==83)
+	assert(test.sell()==83 and test.buy(Contract.Part.BIN))
+	test.ranks.assign(Contract.TIER_LIMIT)
+	for i in range(200,201+test.capacity()):
+		test.take_tile(i,1)
+	assert(test.next_upgrade()==-1 and test.auto_sell()==641)
+	assert(test.cash==641 and test.cargo==0)
+	for id in Grid.COUNT:
+		for layer in Contract.STRATA:
+			test.take_tile(id,1)
+	assert(test.final_pull() and test.auto_sell()==0)
+	assert(test.settle() and test.next_upgrade()>0)
 
 
 func test_picks() -> void:
@@ -87,7 +120,10 @@ func shop() -> void:
 			break
 		purchases.append(Contract.PARTS[chosen])
 		assert(job.buy(chosen))
-	if detail and not purchases.is_empty():
+	assert(not purchases.is_empty())
+	visits += 1
+	last_purchase = job.progress()
+	if detail:
 		print("  %.2f%% · %d pulls · %d sales · $%dM · %s · balance %d"%[
 				job.progress()*100,job.pulls,job.sales,amount,str(purchases),job.cash])
 	if first:
@@ -97,16 +133,21 @@ func shop() -> void:
 
 
 func trade_if_full() -> void:
-	if job.fullness()>=1:
+	if job.fullness()>=1 and not job.final_pull():
 		var before := job.pay
 		assert(not drill.pull(false) and job.pay==before)
-		shop()
+		var gain := job.auto_sell()
+		if gain==0:
+			shop()
+		else:
+			assert(gain==before and not job.cargo and not job.pay)
 
 
 func simulate(body: int) -> void:
 	start = elapsed
 	var pulls := job.pulls
 	var sales := job.sales
+	var before := visits
 	var ranks := job.ranks.duplicate()
 	assert(job.body==body and job.removed==0 and job.fullness()==0.0)
 	if body==Contract.Body.SATURN:
@@ -150,13 +191,15 @@ func simulate(body: int) -> void:
 			elapsed += .2
 		assert(job.pulls<60000)
 	test_restore()
+	assert(job.next_upgrade()==-1 and last_purchase>.50 and last_purchase<.93)
+	assert(visits-before<=14)
 	job.stage_time = elapsed-start
 	job.elapsed = elapsed
 	assert(job.settle())
 	assert(not job.settle())
-	print("%s · %d pulls to sale · %.1f min · %d pulls · %d trips · %s → %s · saved $%dM · peak %d pieces"%[
-			Contract.NAMES[body],first_sale_at,(elapsed-start)/60.0,job.pulls-pulls,job.sales-sales,
-			str(ranks),str(job.ranks),job.cash,max_pieces])
+	print("%s · %d pulls to sale · %.1f min · %d pulls · %d visits · %d auto · last part %.1f%% · %s → %s · saved $%dM · peak %d pieces"%[
+			Contract.NAMES[body],first_sale_at,(elapsed-start)/60.0,job.pulls-pulls,
+			visits-before,job.sales-sales-(visits-before)-1,last_purchase*100,str(ranks),str(job.ranks),job.cash,max_pieces])
 	for i in Contract.PARTS.size():
 		assert(job.price(i)!=0)
 	assert(max_pieces>520 and first_sale_at<240)

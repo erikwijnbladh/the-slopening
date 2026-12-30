@@ -58,6 +58,21 @@ func test_satellite() -> void:
 	check(not is_instance_valid(sat),"Once inside, the satellite no longer exists")
 
 
+func test_auto_sale() -> void:
+	var job := f.job
+	job.ranks.assign(C.TIER_LIMIT)
+	var balance := job.cash
+	var sales := job.sales
+	f.board.reticle = f.get_viewport().get_visible_rect().size*.5
+	Input.action_press("vacuum")
+	advance(5.)
+	check(job.sales>sales and job.cash>balance,"Full bins sell in the field with all parts fitted")
+	check(f.firing and f.board.page==Flight.Page.PLAY,"An automatic sale leaves the motor running")
+	Input.action_release("vacuum")
+	advance(.25)
+	check(not f.firing,"Release still works")
+
+
 func go() -> void:
 	game.testing = true
 	root.add_child(game)
@@ -81,6 +96,7 @@ func go() -> void:
 	advance(.25)
 	check(job.cargo==0 and job.cash==amount,"Pause on sale and do not restart a held motor")
 	test_satellite()
+	test_auto_sale()
 	game.free()
 	print("Deep hold and direct landmark hits: ",failures," failures.")
 	quit(1 if failures else 0)

@@ -60,7 +60,7 @@ Buy any upgrade at the cash shack to unlock **Launch into orbit**. Select it in 
 | Controls | Tab | View |
 | Pause | Esc | Menu |
 
-Hold the vacuum over one patch to strip off three layers. The deeper layers pay more. Try pulling a building off the surface, then spin the world under the nozzle to carve a trench. Press **E** or **X** anywhere in orbit to sell. Prices here are in millions. Your beach cash and your orbital earnings stay separate.
+Hold the vacuum over one patch to strip off three layers. The deeper layers pay more. Try pulling a building off the surface, then spin the world under the nozzle to carve a trench. Press **E** or **X** anywhere in orbit to sell. A full bin sells automatically if there’s nothing you can buy. When you can afford a part, the motor stops at the next full bin so you can choose an upgrade. Prices here are in millions. Your beach cash and your orbital earnings stay separate.
 
 Clear **94%** of a world, release the vacuum and press it again to pull out the core. Follow the prompts on the report. If you run out of places to aim, tap **R** or **Y** to find more.
 

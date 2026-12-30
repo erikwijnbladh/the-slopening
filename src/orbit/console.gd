@@ -235,6 +235,12 @@ func _hud() -> void:
 	var cash := Contract.money(job.cash)
 	coin(Vector2(52,52),23)
 	words(cash,Vector2(86,49),44,GOLD,0,DISPLAY,6,DARK)
+	var next := job.next_upgrade()
+	var remaining := next-job.cash-job.pay
+	var status := "All upgrades fitted"
+	if next>0:
+		status = "Upgrade available" if remaining<=0 else Contract.money(remaining)+" to next upgrade"
+	words(status,Vector2(39,94),25,MINT if remaining<=0 else CREAM,0,TEXT,5,DARK)
 	var title: String = Contract.NAMES[job.body].to_upper()
 	words(title,Vector2(size.x-39,46),42,CREAM,2,DISPLAY,6,DARK)
 	var pct := minf(100,floorf(job.progress()*1000.)*.1)
@@ -282,7 +288,8 @@ func _hud() -> void:
 			line = ""
 		if line:
 			words(line,Vector2(mid.x,size.y-89),23,CREAM,1,TEXT,5,DARK)
-		_prompt(Vector2(mid.x,size.y-41),_binding("use","X"),"Sell & upgrade",PAPER)
+		if next>0:
+			_prompt(Vector2(mid.x,size.y-41),_binding("use","X"),"Sell & upgrade",GOLD if remaining<=0 else PAPER)
 	_feedback()
 
 

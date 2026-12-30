@@ -27,11 +27,11 @@ const CAPACITY := [36,83,164,338,640, 810,1050,1320,1570, 1870,2300,2850,3510]
 const INTERVAL := [.33,.285,.237,.20, .178,.157,.14, .127,.112,.094]
 const PULSE := [0.0,2.4,3.2, 3.85,4.35, 4.85,5.4]
 const COSTS := [
-	[36,268,1310,4110,10000, 64000,137000,320000,545000,810000,
+	[36,268,1310,4110,15750, 64000,137000,320000,545000,810000,
 			3780000,10600000,22300000,44700000,68500000],
-	[29,164,840,3520, 38700,156000,282000,592000, 3210000,6550000,21700000,43500000],
-	[75,925,6100, 80500,251000,723000, 6640000,19100000,55500000],
-	[410,4450, 177000,563000, 14000000,39800000]
+	[29,164,840,7380, 38700,156000,282000,592000, 3210000,6550000,21700000,43500000],
+	[75,925,8900, 80500,251000,723000, 6640000,19100000,55500000],
+	[410,6500, 177000,563000, 14000000,39800000]
 ]
 const REMAINS := ["Beach ball","Pool float","Rubber duck"]
 const RATES := [[1,2,4],[73,173,358],[6200,14300,28800]]
@@ -189,6 +189,26 @@ func description(part: int) -> String:
 		Part.SURGE:
 			return "Unlock a burst of suction" if i==1 else "%.1f× width   ·   %.1fs charge"%[PULSE[i],8.0-.71*i]
 	return ""
+
+
+func next_upgrade() -> int:
+	var lowest := -1
+	for part in PARTS.size():
+		var cost := price(part)
+		if cost>0 and (lowest<0 or cost<lowest):
+			lowest = cost
+	return lowest
+
+
+func auto_sell() -> int:
+	# Leave the motor running through full bins between purchases. A
+	# player ready to buy gets the usual prompt and picks the part.
+	if finished or final_pull() or cargo<capacity():
+		return 0
+	var cost := next_upgrade()
+	if cost>0 and cash+pay>=cost:
+		return 0
+	return sell()
 
 
 func sell() -> int:

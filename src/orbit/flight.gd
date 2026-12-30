@@ -507,7 +507,7 @@ func _physics_process(dt: float) -> void:
 	if (job.final_pull() or job.cosmos.ready()) and (press or burst):
 		_start_finish()
 		return
-	if job.fullness()>=1.0:
+	if job.fullness()>=1.0 and not _auto_sell():
 		press = false
 		burst = false
 		sticky = false
@@ -586,10 +586,19 @@ func shoot(pressed: bool, big: bool) -> int:
 		hold_off = true
 		sticky = false
 		sound.play("bonus",.55,1.23)
-	elif job.fullness()>=1.0:
+	elif job.fullness()>=1.0 and not _auto_sell():
 		sound.play("clack",.41,.84)
 		sound.play("bell",.32,1.17,.071)
 	return gain
+
+
+func _auto_sell() -> bool:
+	var gain := job.auto_sell()
+	if gain<=0:
+		return false
+	board.alert("Auto-sold   +"+Contract.money(gain),1.52)
+	sound.play("cash",.24,1.31)
+	return true
 
 
 func _start_finish() -> void:
