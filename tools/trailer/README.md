@@ -127,6 +127,7 @@ python3 tools/trailer/timeline.py
 python3 tools/trailer/edit.py dist/shoot --ready
 python3 tools/trailer/edit.py dist/shoot --out dist/This-Beach-Sucks-Trailer.mp4
 python3 tools/trailer/edit.py dist/shoot --preview --out dist/This-Beach-Sucks-Preview.mp4
+python3 tools/trailer/edit.py dist/shoot --sdh --out dist/This-Beach-Sucks-Captioned.mp4
 ```
 
 The optional `--ready` step colour grades complete shots while later shots
@@ -137,10 +138,15 @@ assembling the movie.
 
 The 1080p master and 720p preview are H.264 / AAC, with BT.709 video,
 a fast-start header, and dialogue in the lower matte. Use `--clean`
-for a version without burned-in subtitles. The editor writes matching
-English SRT and WebVTT tracks alongside either version. It checks picture
-dimensions, frame count, frame rate, duration and the sync of both streams
-before replacing the destination.
+for a version without burned-in subtitles or `--sdh` for switchable
+English captions including the key sounds. The editor writes matching
+SRT and WebVTT files. The `.en` tracks contain dialogue. The `.en.sdh`
+tracks include the music, action and sound cues. Both portrait shorts
+get their own SDH files. Only the longer cuts include the sound of the
+motor coming back after the title.
+
+The editor checks picture dimensions, frame count, frame rate, duration and
+sound sync before replacing the destination.
 
 The final check reads every frame timestamp and compares adjacent
 decoded pictures. Only the black frames around the ascent may repeat.

@@ -107,6 +107,36 @@ class Edit(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Decoded"):
                 check_motion.check_changes(changes[:-1], n)
 
+    def test_sound_captions(self):
+        for phone in (15, 20, None):
+            with self.subTest(phone=phone), tempfile.TemporaryDirectory() as work:
+                length = (phone * timeline.FPS if phone else timeline.FRAMES)
+                cues = list(timeline.sdh(phone))
+                previous = 0
+                for a, b, text in cues:
+                    self.assertLessEqual(previous, a)
+                    self.assertGreaterEqual(b - a, 24)
+                    self.assertLessEqual(b, length)
+                    self.assertLessEqual(len(text) * timeline.FPS, 20 * (b - a))
+                    self.assertLessEqual(max(map(len, text.splitlines())), 42)
+                    previous = b
+                if phone is None:
+                    for _, _, spoken in timeline.CAPTIONS:
+                        self.assertTrue(any(spoken in t for _, _, t in cues))
+                if phone != 15:
+                    self.assertEqual(previous, length - timeline.BLACK_OUT)
+                    self.assertIn("Motor", cues[-1][2])
+                else:
+                    self.assertEqual(previous, length)
+                    self.assertIn("Squeak", cues[-1][2])
+                out = Path(work) / "take.mp4"
+                edit.write_captions(out, phone)
+                self.assertEqual(out.with_suffix(".en.srt").exists(), not phone)
+                for suffix in (".en.sdh.vtt", ".en.sdh.srt"):
+                    data = out.with_suffix(suffix).read_text(encoding="utf-8")
+                    self.assertEqual(data.count(" --> "), len(cues))
+                    self.assertIn(cues[-1][2], data)
+
     def test_captions(self):
         previous = 0
         for start, end, _ in timeline.CAPTIONS:

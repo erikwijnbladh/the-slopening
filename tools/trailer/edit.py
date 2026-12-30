@@ -5,13 +5,14 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 if __package__:
     from .check_motion import verify
-    from .timeline import BLACK_IN, BLACK_OUT, CAPTIONS, FPS, FRAMES, HEIGHT, SCOPE, WIDTH, cuts, picture_count
+    from .timeline import BLACK_IN, BLACK_OUT, CAPTIONS, FPS, FRAMES, HEIGHT, SCOPE, WIDTH, cuts, picture_count, sdh
 else:
     from check_motion import verify
-    from timeline import BLACK_IN, BLACK_OUT, CAPTIONS, FPS, FRAMES, HEIGHT, SCOPE, WIDTH, cuts, picture_count
+    from timeline import BLACK_IN, BLACK_OUT, CAPTIONS, FPS, FRAMES, HEIGHT, SCOPE, WIDTH, cuts, picture_count, sdh
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
@@ -183,17 +184,40 @@ def timestamp(frame):
     return f"00:{minutes:02d}:{s:02d}.{ms:03d}"
 
 
-def write_captions(out):
+def write_track(out, suffix, cues):
     srt, vtt = [], ["WEBVTT\n\n"]
-    for i, (start, stop, line) in enumerate(CAPTIONS, 1):
+    for i, (start, stop, line) in enumerate(cues, 1):
         span = f"{timestamp(start)} --> {timestamp(stop)}"
         vtt.append(f"{span}\n{line}\n\n")
         srt.append(f"{i}\n{span.replace('.', ',')}\n{line}\n\n")
-    out.with_suffix(".en.srt").write_text("".join(srt), encoding="utf-8")
-    out.with_suffix(".en.vtt").write_text("".join(vtt), encoding="utf-8")
+    out.with_suffix(suffix + ".srt").write_text("".join(srt), encoding="utf-8")
+    out.with_suffix(suffix + ".vtt").write_text("".join(vtt), encoding="utf-8")
 
 
-def master(playlist, out, threads, preview, clean, phone=None):
+def write_captions(out, phone=None):
+    if not phone:
+        write_track(out, ".en", CAPTIONS)
+    write_track(out, ".en.sdh", sdh(phone))
+
+
+def add_sdh(picture, phone=None):
+    """Include English SDH as a selectable track, separate from the picture."""
+    with TemporaryDirectory(dir=picture.parent) as temp:
+        target = Path(temp) / "captioned.mp4"
+        write_track(target, ".en.sdh", sdh(phone))
+        run(BASE + ["-i", picture, "-i", target.with_suffix(".en.sdh.srt"),
+                    "-map", "0:v:0", "-map", "0:a:0", "-map", "1:s:0", "-c", "copy",
+                    "-c:s", "mov_text", "-metadata:s:s:0", "language=eng",
+                    "-metadata:s:s:0", "handler_name=English SDH", "-disposition:s:0", "default",
+                    "-movflags", "+faststart", target])
+        sub = probe(target)[-1]
+        if (sub["codec_name"] != "mov_text" or sub["tags"]["language"] != "eng"
+                or sub["disposition"]["forced"]):
+            raise ValueError(f"{target}: English SDH track missing or forced")
+        target.replace(picture)
+
+
+def master(playlist, out, threads, preview, clean, phone=None, embed_sdh=False):
     temp = out.with_suffix(".partial.mp4")
     width, height = (1280, 720) if preview else (WIDTH, HEIGHT)
     mix = MIX
@@ -209,7 +233,7 @@ def master(playlist, out, threads, preview, clean, phone=None):
     # Specify CFR at both ends. With concat, auto sync may otherwise give
     # the last sample zero duration, shortening the video track by a frame.
     chain = [f"setpts=N/({FPS}*TB)", "format=rgb24"]
-    if not clean and not phone:
+    if not (clean or phone or embed_sdh):
         chain.extend(subtitle_filters())
     chain += [f"scale={width}:{height}:flags=lanczos:out_range=tv:out_color_matrix=bt709",
               "format=yuv420p"]
@@ -224,6 +248,8 @@ def master(playlist, out, threads, preview, clean, phone=None):
                 "-video_track_timescale", "30000", "-color_range", "tv", "-colorspace", "bt709",
                 "-color_trc", "bt709", "-color_primaries", "bt709", *audio, "-movflags",
                 "+faststart", "-metadata", f"title={title}", "-metadata", "language=eng", temp])
+    if embed_sdh:
+        add_sdh(temp, phone)
     check_stream(temp, frames, (width, height), audio=True)
     verify(temp, threads)
     temp.replace(out)
@@ -236,7 +262,9 @@ def main():
     parser.add_argument("--threads", type=int, default=4, help="FFmpeg threads per stage")
     parser.add_argument("--ready", action="store_true", help="cache complete shots and exit")
     parser.add_argument("--out", type=Path, help="destination .mp4 (no raw files are overwritten)")
-    parser.add_argument("--clean", action="store_true", help="leave dialogue out of the picture")
+    subs = parser.add_mutually_exclusive_group()
+    subs.add_argument("--clean", action="store_true", help="leave all captions out of the picture")
+    subs.add_argument("--sdh", action="store_true", help="embed switchable English SDH, no burned-in text")
     parser.add_argument("--preview", action="store_true", help="encode the smaller 720p version")
     args = parser.parse_args()
     work = args.work.resolve()
@@ -258,9 +286,8 @@ def main():
     playlist.write_text("ffconcat version 1.0\n" + "".join(f"file {p.name}\n" for p in parts))
     out = args.out.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
-    master(playlist, out, threads, args.preview, args.clean, args.phone)
-    if not args.phone:
-        write_captions(out)
+    master(playlist, out, threads, args.preview, args.clean, args.phone, args.sdh)
+    write_captions(out, args.phone)
     frames = args.phone * FPS if args.phone else FRAMES
     print(f"Exported {frames} frames to {out}")
 

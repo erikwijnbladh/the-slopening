@@ -68,6 +68,64 @@ CAPTIONS = (
 )
 
 
+# Optional English SDH cues. Don't give the joke away before the
+# announcement, the answering roar or the last little motor sound.
+ASCENT_SOUNDS = (
+    (10, 52, "[Waves and gulls]"),
+    (55, 96, "[Wind fades away]"),
+    (111, 142, "[Motor clicks on]"),
+)
+
+CINEMA_SDH = (
+    (9, 68, "[Chime and surf]\n" + CAPTIONS[0][2]),
+    *CAPTIONS[1:3],
+    (179, 226, "[Vacuum whirs. Duck squeaks.]"),
+    (234, 278, "[Sand rattles in the hose]"),
+    (289, 321, "[Bin dings]"),
+    (346, 376, "[Till rings]"),
+    (378, 414, "[Coins clatter]"),
+    (431, 472, "[Faint squeak]"),
+    (481, 523, "[Nozzles click into place]"),
+    (529, 583, "[Motor roars to life]"),
+    (601, 690, "[Orchestra builds over the roar]"),
+    (719, 772, "[Crash, then a bell]"),
+    (782, 817, "[Three pops]"),
+    (821, 858, "[Rumbling]"),
+    (870, 899, "[Tiny squeak]"),
+    (906, 955, "[Deep answering roar]"),
+    (962, 991, "[Motor whines]"),
+    (994, 1054, "[Boom! Sand crashes down.]"),
+    (1067, 1143, "[Music swells. Coins spill.]"),
+    (1171, 1227, "[Splash, then a click]"),
+    (CAPTIONS[-1][0], 1291, CAPTIONS[-1][2]),
+    (1297, 1323, "[Squeak]"),
+)
+
+SHORT_SDH = (
+    (1, 44, "[Whirring. Duck squeaks.]"),
+    (45, 73, "[Coin chimes]"),
+    (74, 120, "[Till rings. Coins clatter.]"),
+    (123, 156, "[Nozzle clicks on]"),
+    (158, 206, "[Motor roars]"),
+    (211, 238, "[Tiny squeak]"),
+    (243, 280, "[Deep answering roar]"),
+    (282, 307, "[Motor whines]"),
+    (309, 370, "[Boom! Sand crashes down.]"),
+    (379, 416, "[Splash, then a click]"),
+    (426, 450, "[Squeak]"),
+)
+
+
+def sdh(phone=None):
+    if phone not in (15, 20, None):
+        raise ValueError("The portrait cuts run 15 or 20 seconds")
+    yield from (SHORT_SDH if phone else CINEMA_SDH)
+    if phone != 15:
+        start = (phone * FPS if phone else FRAMES) - 5 * FPS
+        for first, last, words in ASCENT_SOUNDS:
+            yield start + first, start + last, words
+
+
 def picture_count(shot, stop):
     """Count photographed frames. Only the very last shot has black leader and tail."""
     length = stop - shot.start
