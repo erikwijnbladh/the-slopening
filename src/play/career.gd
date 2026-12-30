@@ -34,6 +34,7 @@ var sold := 0
 var sales := 0
 var finds := {}
 var mascot := -1
+var shades := false # Keep the souvenir upgrade across orbital replays.
 var target := -1
 var records: Array[int] = [0,0,0]
 var stamps := {}
@@ -179,7 +180,7 @@ func to_dict() -> Dictionary:
 	return {
 		"levels": levels.duplicate(), "cash": cash, "sand_units": sand_units,
 		"sand_value": sand_value, "bonus": bonus, "sales": sales, "sold": sold,
-		"finds": finds.duplicate(), "mascot": mascot, "target": target,
+		"finds": finds.duplicate(), "mascot": mascot, "target": target, "shades": shades,
 		"records": records.duplicate(), "stamps": stamps.duplicate(), "elapsed": elapsed,
 		"finished": finished, "pool_shot": pool_shot, "best_load": best_load, "bursts": bursts,
 		"orbit": orbit.snapshot()
@@ -211,6 +212,8 @@ func load_dict(data: Dictionary) -> bool:
 	if typeof(goal)!=TYPE_INT or goal < -1 or goal>=PARTS.size():
 		return false
 	if goal>=0 and (data.finished or ranks[goal]>=COSTS[goal].size()):
+		return false
+	if typeof(data.get("shades",false)) != TYPE_BOOL:
 		return false
 	var fitted = data.get("mascot",-1)
 	if typeof(fitted)!=TYPE_INT or fitted < -1 or fitted>=SOUVENIRS or (fitted>=0 and not data.finds.has(fitted)):

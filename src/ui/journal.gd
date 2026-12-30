@@ -344,6 +344,8 @@ func _draw_collection() -> void:
 	var status := "On your vacuum" if book.mascot==id else "Found"
 	words(TIP[id] if not got else Career.dollars(Finds.VALUES[id])+"   ·   "+status,Vector2(693,576),25,TEAL)
 	var info: String = Finds.NOTES[id] if got else "Pin the question mark, then follow it with your vacuum."
+	if book.shades and id==0:
+		info = "Clip on your duck to see its new shades." if got else "Find the duck to try on its new shades."
 	var line := ""
 	var y := 621
 	for bit in info.split(" "):

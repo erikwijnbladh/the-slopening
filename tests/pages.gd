@@ -131,6 +131,18 @@ func go() -> void:
 	key(KEY_Q)
 	key(KEY_ENTER)
 	verify(game.book.mascot==-1 and not game.vacuum.mascot.visible,"Remove the accessory")
+	game.book.finds[0] = true
+	game.book.shades = true
+	game._fit_mascot(0)
+	verify(game.vacuum.mascot.glasses.visible,"New sunglasses fit the duck")
+	verify(book.load_dict(game.book.to_dict()) and book.shades,"Keep the shades in the same slot")
+	game._fit_mascot(5)
+	verify(not game.vacuum.mascot.glasses.visible,"No sunglasses on the sunscreen")
+	data.erase("shades")
+	verify(book.load_dict(data) and not book.shades,"Older saves default to no shades")
+	data.shades = 1
+	verify(not book.load_dict(data),"Reject malformed accessory flags")
+	game._fit_mascot(-1)
 	key(KEY_ESCAPE)
 	verify(menu.page=="pause","Pause with Escape")
 	click("map")

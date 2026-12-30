@@ -109,7 +109,7 @@ func build(career: Career, settings: Preferences, player: Player, audio: Sound, 
 
 func _equip(animate := true) -> void:
 	vacuum.equip(TOOLS[job.ranks[0]],animate and _motion>0)
-	vacuum.mascot.fit(book.mascot if book.mascot>=0 else 0)
+	vacuum.mascot.fit(book.mascot if book.mascot>=0 else 0,book.shades)
 
 
 func _capture(on: bool) -> void:

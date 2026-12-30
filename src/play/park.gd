@@ -49,7 +49,7 @@ func build(book: Career, count: int, prefs: Preferences, audio: Sound, pad: bool
 	player.boots = gear.levels[Career.Part.BOOTS]
 	player.hand.add_child(vacuum)
 	vacuum.equip(gear.levels[0],false)
-	vacuum.mascot.fit(book.mascot)
+	vacuum.mascot.fit(book.mascot,book.shades)
 	prefs.apply_player(player)
 	player.stepped.connect(func(): sound.step(false))
 	player.landed.connect(func(_speed: float): sound.step(false,true))

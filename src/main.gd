@@ -114,7 +114,7 @@ func _ready() -> void:
 	player.landed.connect(func(_speed: float): _step(true))
 	player.hand.add_child(vacuum)
 	vacuum.equip(book.levels[0],false)
-	vacuum.mascot.fit(book.mascot)
+	vacuum.mascot.fit(book.mascot,book.shades)
 	if data:
 		player.restore_pose(data)
 		ticket = data.get("ticket",{})
@@ -495,7 +495,7 @@ func _fit_mascot(id: int) -> void:
 	if id < -1 or id>=Finds.SPECIAL_COUNT or (id>=0 and not book.finds.has(id)):
 		return
 	book.mascot = id
-	vacuum.mascot.fit(id)
+	vacuum.mascot.fit(id,book.shades)
 	sound.play("clack",.4,1.1)
 	if id==0:
 		sound.play("duck",.29,1.24,.14)
@@ -638,6 +638,7 @@ func _land(to_title: bool) -> void:
 	if not flight:
 		return
 	book.orbit.active = to_title
+	vacuum.mascot.fit(book.mascot,book.shades)
 	var saved := testing or save_game()
 	if not saved and to_title:
 		flight.board.saved = false

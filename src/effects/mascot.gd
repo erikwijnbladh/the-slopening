@@ -11,6 +11,7 @@ const ANGLES := [
 ]
 var spring := Node3D.new()
 var model := MeshInstance3D.new()
+var glasses := MeshInstance3D.new()
 var current := -1
 var tilt := Vector2.ZERO
 var speed := Vector2.ZERO
@@ -29,7 +30,19 @@ func build(paint: ShaderMaterial) -> void:
 	spring.add_child(model)
 	model.material_override = paint
 	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	model.add_child(glasses)
+	fit_glasses(glasses,paint)
+	glasses.hide()
 	hide()
+
+
+static func fit_glasses(part: MeshInstance3D, paint: ShaderMaterial) -> void:
+	part.mesh = Art.mesh("find_glasses")
+	part.material_override = paint
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.position = Vector3(0,.107,.157)
+	part.rotation_degrees.x = -2.4
+	part.scale = Vector3.ONE*.636
 
 
 func _disk(at: Node3D, source: ShaderMaterial, radius: float, high: float, lift: float, color: Vector3) -> void:
@@ -49,8 +62,9 @@ func _disk(at: Node3D, source: ShaderMaterial, radius: float, high: float, lift:
 	at.add_child(part)
 
 
-func fit(id: int) -> void:
+func fit(id: int, shades := false) -> void:
 	current = id
+	glasses.visible = id==0 and shades
 	visible = id>=0
 	tilt = Vector2.ZERO
 	speed = Vector2.ZERO
@@ -59,7 +73,7 @@ func fit(id: int) -> void:
 		return
 	model.mesh = Art.mesh("find_"+Finds.MODELS[id])
 	model.transform = Transform3D.IDENTITY
-	model.rotation_degrees = ANGLES[id]
+	model.rotation_degrees = Vector3(5,-41,-2) if glasses.visible else ANGLES[id]
 	var bounds := model.get_aabb()
 	model.scale = Vector3.ONE*(.091/bounds.size[bounds.size.max_axis_index()])
 	bounds = model.transform*bounds
