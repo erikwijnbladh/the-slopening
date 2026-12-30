@@ -1,6 +1,6 @@
 """Run headless Godot checks, including explicit completion markers.
 
-Use --full to cover all three shopping strategies and the full raycast sweep.
+Use --full to cover three shopping strategies and camera sweeps on the beach and in space.
 Godot can exit with status 0 after a script error, so check the output too.
 """
 import argparse
@@ -19,6 +19,7 @@ CASES = {
     "flight": "Orbital flight: 0 failures.",
     "orbit": "Vacuumed the whole solar route",
     "targets": "Deep hold and direct landmark hits: 0 failures.",
+    "route": "Camera route: 0 failures.",
     "terrain": "Terrain checks passed",
     "chunks": "Camera sees through a retired chunk immediately",
     "settling": "whole shelf collected exactly once",
@@ -73,7 +74,7 @@ def main():
         run(args.godot, "import", ["--import"], verbose=args.verbose)
     count = 0
     for name, marker in CASES.items():
-        long = name in ("economy", "clear_beach")
+        long = name in ("economy", "clear_beach", "route")
         if args.only and name not in args.only:
             continue
         if not args.only and long and not args.full:

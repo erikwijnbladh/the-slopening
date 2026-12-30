@@ -82,9 +82,9 @@ To make desktop playtest archives, install the matching Godot export templates a
 
 ### Testing
 
-Run `python3 tools/check.py` from the checkout with Python 3.10+ and Godot on your PATH. The runner imports assets, checks the exit code and looks for engine errors and a completion message for each test. The default suite covers the first trip, terrain, controls, save recovery, ending, sculpture park and the journey from the beach into space. Add `--only first_trip park` to select tests. Use `--only grid orbit targets flight cosmos outer` for the globe geometry, economy, camera picking, saves and replay.
+Run `python3 tools/check.py` from the checkout with Python 3.10+ and Godot on your PATH. The runner imports assets, checks the exit code and looks for engine errors and a completion message for each test. The default suite covers the first trip, terrain, controls, save recovery, ending, sculpture park and the journey from the beach into space. Add `--only first_trip park` to select tests. Use `--only grid orbit targets flight route cosmos outer` for the globe geometry, economy, camera picking, saves and replay.
 
-For the longer campaign checks, run `python3 tools/check.py --full`. This adds three simulations of the upgrade economy and a full beach sweep through the actual camera, physics raycasts, mesh rebuilds, purchases and final settlement. The test scripts camera positions and shopping choices. The timing estimates are for tuning. Actual play time depends on how you explore.
+For the longer campaign checks, run `python3 tools/check.py --full`. This adds three simulations of the upgrade economy and a full beach sweep through the actual camera, physics raycasts, mesh rebuilds, purchases and final settlement. A separate camera test uses the find key and the orbit shop to work through all 42 upgrades and reach deep space. The timing estimates are for tuning. Actual play time depends on how you explore.
 
 Run `python3 -m unittest discover -s tests` for the offline packaging, SteamPipe staging and trailer checks.
 
