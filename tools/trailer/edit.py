@@ -7,13 +7,16 @@ import subprocess
 import sys
 
 if __package__:
+    from .check_motion import verify
     from .timeline import BLACK_IN, BLACK_OUT, CAPTIONS, FPS, FRAMES, HEIGHT, SCOPE, WIDTH, cuts, picture_count
 else:
+    from check_motion import verify
     from timeline import BLACK_IN, BLACK_OUT, CAPTIONS, FPS, FRAMES, HEIGHT, SCOPE, WIDTH, cuts, picture_count
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
 MIX = HERE / "mix.m4a"
+SHORT_MIX = HERE / "short.flac"
 TITLE = "This Beach Sucks | Leave Nothing Behind"
 FONT = "assets/fonts/BarlowSemiCondensed-Bold.ttf"
 END_PNG = b"\x00\x00\x00\x00IEND\xaeB\x60\x82"
@@ -63,13 +66,13 @@ def check_stream(path, frames, size, audio=False):
             raise ValueError(f"{path}: wrong mix or timing")
 
 
-def ok_png(path):
+def ok_png(path, size=(WIDTH, HEIGHT)):
     # A running render can have an incomplete last PNG. Defer that entire cut.
     try:
         with path.open("rb") as file:
             head = file.read(24)
             if (not head.startswith(b"\x89PNG\r\n\x1a\n")
-                    or head[16:24] != struct.pack(">II", WIDTH, HEIGHT)):
+                    or head[16:24] != struct.pack(">II", *size)):
                 return False
             file.seek(-len(END_PNG), 2)
             return file.read() == END_PNG
@@ -81,6 +84,8 @@ def sources(shot):
     yield shot.folder, shot.slug
     if shot.slug == "lagoon":
         yield "titles", "title"
+    elif shot.slug == "buoy":
+        yield "lettering", "title"
 
 
 def inputs(work, shot, count):
@@ -90,45 +95,64 @@ def inputs(work, shot, count):
             yield work / folder / f"{slug}-{i:04d}.png"
 
 
+def push_in(zoom, pivot_y):
+    """Fractional crop coordinates keep type steady during moves under a pixel."""
+    left, top = "W*.5*" + zoom, f"H*{pivot_y}*" + zoom
+    bottom = f"H-H*{1-pivot_y}*" + zoom
+    return (f"format=gbrp,perspective=x0='{left}':y0='{top}':x1='W-{left}':y1='{top}':"
+            f"x2='{left}':y2='{bottom}':x3='W-{left}':y3='{bottom}':"
+            f"eval=frame:interpolation=cubic,format=rgb24")
+
+
 def treatment(shot):
+    if shot.folder == "phone" and shot.slug == "buy":
+        # A gentle push on the counter. Accent the actual button press
+        # on frame 25, then follow the newly fitted nozzle down the card.
+        zoom = "(on*.0012+.012*exp(-pow((on-29)/3.7,2)))"
+        return push_in(zoom, .39) + "," + SHOP
     if shot.slug in {"buy", "second"}:
         # Keep the actual sale, balance and cost. Cut on the button press to
         # the card at right so the next cut can match the new tool in hand.
-        crop = "1008:567:176:8" if shot.slug == "buy" and not shot.first else "1216:684:704:62"
-        return f"crop={crop},scale={WIDTH}:{HEIGHT}:flags=lanczos,setsar=1,{SHOP}"
+        sale = shot.slug == "buy" and not shot.first
+        crop = "1008:567:176:8" if sale else "1216:684:704:62"
+        move = push_in("(on*.00138)" if sale else "(on*.00105)", .44)
+        return f"crop={crop},{move},scale={WIDTH}:{HEIGHT}:flags=lanczos,setsar=1,{SHOP}"
     if shot.slug == "horizon":
         return "vibrance=intensity=.108,vignette=angle=PI/10"
     return TABLETOP if shot.folder == "reels" else BEACH
 
 
-def filters(shot):
+def filters(shot, phone=None):
     graph = f"[0:v]format=rgb24,{treatment(shot)},format=rgb24"
-    if shot.slug == "lagoon":
+    if shot.slug in {"lagoon", "buoy"}:
         graph += "[plate];[plate][1:v]overlay=shortest=1:format=rgb:alpha=straight,format=rgb24"
-    graph += "," + MATTE
+    if not phone:
+        graph += "," + MATTE
     if shot.slug == "lagoon":
         graph += ",fade=t=out:start_frame=140:nb_frames=9"
     if shot.slug == "horizon":
         # A breath after the gag, a six-frame fade up, then hard out on
         # the motor. Never use copies of a moving shot to pad the edit.
-        graph += (f",trim=end_frame={picture_count(shot, FRAMES)},fade=t=in:start_frame=0:nb_frames=6,"
+        end = phone * FPS if phone else FRAMES
+        graph += (f",trim=end_frame={picture_count(shot, end)},fade=t=in:start_frame=0:nb_frames=6,"
                   f"tpad=start_mode=add:start={BLACK_IN}:stop={BLACK_OUT}:stop_mode=add")
     return graph + ",setsar=1[out]"
 
 
-def conform(work, folder, shot, count, threads):
+def conform(work, folder, shot, count, threads, phone=None):
+    size = (HEIGHT, WIDTH) if phone else (WIDTH, HEIGHT)
     cache = folder / f"{shot.start:04d}-{shot.slug}.mp4"
     raw = list(inputs(work, shot, count))
-    bad = next((p for p in raw if not ok_png(p)), None)
+    bad = next((p for p in raw if not ok_png(p, size)), None)
     if bad:
         print(f"Waiting for a complete 1080p sequence at {bad}", flush=True)
         return None
-    recipe = json.dumps([count, shot.first, filters(shot), [str(p) for p in raw]])
+    recipe = json.dumps([count, shot.first, filters(shot, phone), [str(p) for p in raw]])
     info = cache.with_suffix(".json")
     latest = max(p.stat().st_mtime_ns for p in raw)
     if (cache.exists() and cache.stat().st_mtime_ns > latest and info.is_file()
             and info.read_text(encoding="utf-8") == recipe):
-        check_stream(cache, count, (WIDTH, HEIGHT))
+        check_stream(cache, count, size)
         return cache
     print(f"Conforming {cache.name} ({count} frames)", flush=True)
     temp = cache.with_suffix(".partial.mp4")
@@ -136,11 +160,11 @@ def conform(work, folder, shot, count, threads):
     for subdir, slug in sources(shot):
         cmd += ["-threads", threads, "-framerate", str(FPS), "-start_number", str(shot.first),
                 "-i", work / subdir / f"{slug}-%04d.png"]
-    run(cmd + ["-filter_complex", filters(shot), "-map", "[out]", "-an", "-frames:v", str(count),
+    run(cmd + ["-filter_complex", filters(shot, phone), "-map", "[out]", "-an", "-frames:v", str(count),
                "-c:v", "libx264rgb", "-preset", "ultrafast", "-crf", "0", "-g", str(FPS),
                "-bf", "0", "-threads", threads, "-pix_fmt", "rgb24", "-video_track_timescale",
                "30000", temp])
-    check_stream(temp, count, (WIDTH, HEIGHT))
+    check_stream(temp, count, size)
     temp.replace(cache)
     info.write_text(recipe, encoding="utf-8")
     return cache
@@ -169,13 +193,23 @@ def write_captions(out):
     out.with_suffix(".en.vtt").write_text("".join(vtt), encoding="utf-8")
 
 
-def master(playlist, out, threads, preview, clean):
+def master(playlist, out, threads, preview, clean, phone=None):
     temp = out.with_suffix(".partial.mp4")
     width, height = (1280, 720) if preview else (WIDTH, HEIGHT)
+    mix = MIX
+    audio = ["-c:a", "copy"]
+    title = TITLE
+    frames = FRAMES
+    if phone:
+        width, height = height, width
+        mix = SHORT_MIX
+        frames = phone * FPS
+        audio = ["-filter:a", f"atrim=end_sample={phone * 48000}", "-c:a", "aac", "-b:a", "320k"]
+        title = f"This Beach Sucks | {phone}s"
     # Specify CFR at both ends. With concat, auto sync may otherwise give
     # the last sample zero duration, shortening the video track by a frame.
     chain = [f"setpts=N/({FPS}*TB)", "format=rgb24"]
-    if not clean:
+    if not clean and not phone:
         chain.extend(subtitle_filters())
     chain += [f"scale={width}:{height}:flags=lanczos:out_range=tv:out_color_matrix=bt709",
               "format=yuv420p"]
@@ -185,18 +219,20 @@ def master(playlist, out, threads, preview, clean):
         rate = ["-crf", "14", "-maxrate", "33M", "-bufsize", "50M", "-preset", "slow"]
     print(f"Mastering {out.name} at {width}x{height}", flush=True)
     run(BASE + ["-threads", threads, "-filter_threads", threads, "-f", "concat",
-                "-i", playlist, "-i", MIX, "-map", "0:v", "-map", "1:a", "-vf", ",".join(chain),
+                "-i", playlist, "-i", mix, "-map", "0:v", "-map", "1:a", "-vf", ",".join(chain),
                 "-c:v", "libx264", *rate, "-r", str(FPS), "-fps_mode", "cfr", "-g", str(2 * FPS), "-threads", threads,
                 "-video_track_timescale", "30000", "-color_range", "tv", "-colorspace", "bt709",
-                "-color_trc", "bt709", "-color_primaries", "bt709", "-c:a", "copy", "-movflags",
-                "+faststart", "-metadata", f"title={TITLE}", "-metadata", "language=eng", temp])
-    check_stream(temp, FRAMES, (width, height), audio=True)
+                "-color_trc", "bt709", "-color_primaries", "bt709", *audio, "-movflags",
+                "+faststart", "-metadata", f"title={title}", "-metadata", "language=eng", temp])
+    check_stream(temp, frames, (width, height), audio=True)
+    verify(temp, threads)
     temp.replace(out)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path, help="directory containing all of the shot folders")
+    parser.add_argument("--phone", type=int, choices=(15, 20), help="portrait cut length in seconds")
     parser.add_argument("--threads", type=int, default=4, help="FFmpeg threads per stage")
     parser.add_argument("--ready", action="store_true", help="cache complete shots and exit")
     parser.add_argument("--out", type=Path, help="destination .mp4 (no raw files are overwritten)")
@@ -209,21 +245,24 @@ def main():
     if not work.is_dir() or args.threads < 1:
         parser.error("Expected an existing work folder and at least one thread")
     threads = str(args.threads)
-    folder = work / "conform"
+    folder = work / ("portrait" if args.phone else "conform")
     folder.mkdir(exist_ok=True)
-    parts = [conform(work, folder, shot, stop - shot.start, threads) for shot, stop in cuts()]
+    parts = [conform(work, folder, shot, stop - shot.start, threads, args.phone)
+             for shot, stop in cuts(args.phone)]
     if args.ready:
         print(f"Ready: {sum(p is not None for p in parts)}/{len(parts)} cuts")
         return
     if None in parts:
         sys.exit("Finish the missing shots above before exporting.")
-    playlist = folder / "edit.ffconcat"
+    playlist = folder / (f"edit-{args.phone}.ffconcat" if args.phone else "edit.ffconcat")
     playlist.write_text("ffconcat version 1.0\n" + "".join(f"file {p.name}\n" for p in parts))
     out = args.out.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
-    master(playlist, out, threads, args.preview, args.clean)
-    write_captions(out)
-    print(f"Exported {FRAMES} frames to {out}")
+    master(playlist, out, threads, args.preview, args.clean, args.phone)
+    if not args.phone:
+        write_captions(out)
+    frames = args.phone * FPS if args.phone else FRAMES
+    print(f"Exported {frames} frames to {out}")
 
 
 if __name__ == "__main__":

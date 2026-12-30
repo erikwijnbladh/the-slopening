@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.trailer import capture, edit, timeline
+from tools.trailer import capture, check_motion, edit, timeline
 
 
 class Edit(unittest.TestCase):
@@ -32,6 +32,80 @@ class Edit(unittest.TestCase):
                 else:
                     self.assertEqual(len(source), count)
                     self.assertNotIn("tpad", edit.filters(shot))
+
+    def test_portrait(self):
+        for length in (15, 20):
+            plan = list(timeline.cuts(length))
+            self.assertEqual(len(plan), 10 if length == 15 else 11)
+            current = 0
+            for shot, stop in plan:
+                self.assertEqual(shot.start, current)
+                self.assertGreater(stop, current)
+                graph = edit.filters(shot, length)
+                self.assertNotIn("crop=", graph)
+                self.assertNotIn("drawbox=", graph)
+                files = list(edit.inputs(Path("."), shot, stop - current))
+                self.assertEqual(len(files), len(set(files)))
+                if shot.slug == "horizon":
+                    self.assertEqual(stop - current, 150)
+                    self.assertEqual(len(files), capture.PORTRAIT["flight"][2])
+                    self.assertIn("trim=end_frame=132", graph)
+                    self.assertIn("tpad=start_mode=add:", graph)
+                elif shot.slug == "buoy":
+                    self.assertEqual(stop - current, 71)
+                    self.assertEqual(len(files), 2 * capture.PORTRAIT["lettering"][2])
+                    self.assertEqual(files[-1], Path("lettering/title-0070.png"))
+                    self.assertIn("overlay=", graph)
+                else:
+                    self.assertEqual(len(files), stop - current)
+                    self.assertNotIn("tpad", graph)
+                current = stop
+            self.assertEqual(current, length * 30)
+        with self.assertRaises(ValueError):
+            list(timeline.cuts(29))
+
+    def test_png_guard(self):
+        with tempfile.TemporaryDirectory() as work:
+            dest = Path(work) / "frame.png"
+            self.assertFalse(edit.ok_png(dest))
+            # Only the signature, size and end chunk are checked before
+            # FFmpeg decodes a take. An incomplete render should wait.
+            header = bytes.fromhex("89504e470d0a1a0a 0000000d 49484452 00000780 00000438")
+            dest.write_bytes(header)
+            self.assertFalse(edit.ok_png(dest))
+            dest.write_bytes(header + edit.END_PNG)
+            self.assertTrue(edit.ok_png(dest))
+            self.assertFalse(edit.ok_png(dest, (1080, 1920)))
+
+    def test_packet_order_and_timing(self):
+        info = {
+            "streams": [{"nb_frames": "3", "avg_frame_rate": "30/1", "time_base": "1/30000"}],
+            "packets": [{"pts": t, "duration": 1000} for t in (0, 2000, 1000)],
+        }
+        self.assertEqual(check_motion.check_times(info), 3)
+        info["packets"][1]["duration"] = 0
+        with self.assertRaisesRegex(ValueError, "Uneven presentation"):
+            check_motion.check_times(info)
+        info["packets"].pop()
+        with self.assertRaisesRegex(ValueError, "video packets"):
+            check_motion.check_times(info)
+
+    def test_held_frames(self):
+        for run in (5, 15, 20, 49):
+            n = run * timeline.FPS
+            changes = [45] * (n - 1)
+            if run != 15:
+                start = n - 150
+                if run == 49:
+                    changes[start - 1] = 0
+                changes[start:start + 10] = [0] * 10
+                changes[-7:] = [0] * 7
+            self.assertGreater(check_motion.check_changes(changes, n), n - 20)
+            changes[-19] = 0
+            with self.assertRaisesRegex(ValueError, "frame pairs"):
+                check_motion.check_changes(changes, n)
+            with self.assertRaisesRegex(ValueError, "Decoded"):
+                check_motion.check_changes(changes[:-1], n)
 
     def test_captions(self):
         previous = 0

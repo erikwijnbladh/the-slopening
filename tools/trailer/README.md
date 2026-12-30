@@ -92,6 +92,28 @@ between the headlands. The original tool rises into view just before the
 motor comes back. Cut to black on the first rev.
 
 
+## Short cuts for phones
+
+The portrait shots use a second set of cameras. They keep the nozzle,
+the duck and the horizon visible at 9∶16. Give Godot a 1080 × 1920
+window. The shop counter shows one real row above its product card.
+The first 15 seconds play through the duck and sunglasses. The 20-second
+version adds the climb after a short pause. Both use the same music and
+effects edit in `short.flac` with no announcement.
+
+```sh
+python3 tools/trailer/capture.py dist/shoot --skip-import --fixtures "$TRIPS" --phone
+python tools/trailer/hero.py spring dist/shoot/reels --width 1080 --samples 9
+python tools/trailer/lagoon.py buoy dist/shoot/reels --width 1080 --samples 9
+python3 tools/trailer/edit.py dist/shoot --phone 15 --out dist/This-Beach-Sucks-Short-15s.mp4
+python3 tools/trailer/edit.py dist/shoot --phone 20 --out dist/This-Beach-Sucks-Short-20s.mp4
+```
+
+To shoot just one group, replace `--phone` on the capture command with
+`--only phone` for the early game, `--only tower` for the sculpture,
+`--only lettering` for the title or `--only flight` for the ascent. Both
+shorts share lossless intermediates in the `portrait` directory.
+
 ## Editing and sound
 
 Use FFmpeg and ffprobe 7.1 with libx264, libfreetype and drawtext. The
@@ -119,3 +141,11 @@ for a version without burned-in subtitles. The editor writes matching
 English SRT and WebVTT tracks alongside either version. It checks picture
 dimensions, frame count, frame rate, duration and the sync of both streams
 before replacing the destination.
+
+The final check reads every frame timestamp and compares adjacent
+decoded pictures. Only the black frames around the ascent may repeat.
+To run the check again on an exported video, use
+
+```sh
+python3 tools/trailer/check_motion.py dist/This-Beach-Sucks-Trailer.mp4
+```
