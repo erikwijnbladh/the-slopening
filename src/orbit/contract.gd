@@ -95,7 +95,8 @@ func extend() -> bool:
 	charge = 1.
 	stage_time = 0.
 	var tilt := Quaternion(Vector3.RIGHT,deg_to_rad(49.0 if cosmos.phase==Cosmos.Phase.MILKY_WAY else 13.))
-	orientation = (Quaternion(Vector3.BACK,deg_to_rad(17.5))*tilt).normalized()
+	var spin := Quaternion(Vector3.BACK,-1.34 if cosmos.phase==Cosmos.Phase.MILKY_WAY else .0)
+	orientation = (Quaternion(Vector3.BACK,deg_to_rad(17.5))*tilt*spin).normalized()
 	return true
 
 

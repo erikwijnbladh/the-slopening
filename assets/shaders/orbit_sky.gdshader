@@ -2,6 +2,7 @@ shader_type sky;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec2 drift = vec2(0.);
 uniform float time = 0.;
+uniform float distance_fade = 0.;
 
 vec2 seed(vec2 id) {
 	vec3 n = fract(vec3(id.xyx)*vec3(.1031,.1030,.0973));
@@ -41,5 +42,5 @@ void sky() {
 	shade += vec3(.051,.114,.134)*max(.0,n.r-.417);
 	shade += .018*(n.b-.5);
 	vec3 glints = stars(p+drift*1.3,14.,1.3)+stars(q+18.74,33.,1.24)+stars(p+drift*.5,78.,.7);
-	COLOR = shade + glints;
+	COLOR = mix(shade+glints,vec3(.003,.004,.018),distance_fade);
 }

@@ -67,11 +67,11 @@ func _galaxy() -> void:
 	# A barred spiral. Old amber stars are thickest near the middle.
 	# New blue associations follow the leading edges of the arms.
 	for i in CORE:
-		var r := .33*pow(_rng.randf(),1.44)
+		var r := .33*pow(_rng.randf(),1.09)
 		var a := _rng.randf()*TAU
-		var point := Vector3(cos(a)*r,sin(a)*r*.48,_normal()*(.094-r*.18))
+		var point := Vector3(cos(a)*r,sin(a)*r*.48,_normal()*(.126-r*.18))
 		var color: Color = PALETTE[0].lerp(PALETTE[1],_rng.randf()*.7+r)
-		_point(point,color,_rng.randf_range(.047,.132))
+		_point(point,color,_rng.randf_range(.036,.101))
 	for i in range(CORE,sky.taken.size()):
 		# Two main arms and two shorter, more broken arms. Correlated
 		# clumps leave lanes in the dust instead of a uniform spiral.
@@ -83,7 +83,7 @@ func _galaxy() -> void:
 			r *= .82
 		var spur := .103*sin(19.*r+arm)+.063*sin(34.*r+arm*2.)
 		var loose := _rng.randf()<.217
-		var offset := _normal()*(.83 if loose else .181)+spur
+		var offset := _normal()*(.87 if loose else .228)+spur
 		a += offset
 		r += _normal()*.064
 		var thick := .056 if loose else .029
@@ -131,7 +131,9 @@ func _universe() -> void:
 		var color: Color = PALETTE[_rng.randi_range(0,PALETTE.size()-1)]
 		if _rng.randf()<.37:
 			color = PALETTE[a%PALETTE.size()]
-		var width := .026+.119*pow(_rng.randf(),4.3)
+		var width := .028+.119*pow(_rng.randf(),4.3)
+		if i%173==0:
+			width = .245 + .08*absf(p.x)
 		_point(p,color,width)
 
 
@@ -163,7 +165,7 @@ func aim(eye: Vector3, line: Vector3, burst := false) -> bool:
 		bucket.clear()
 	width = Cosmos.OPENING[sky.grade]*(Cosmos.BURST if burst else 1.)
 	var best := INF
-	var bound := (width+PAD+.023)*(width+PAD+.023)
+	var bound := (width+PAD+.051)*(width+PAD+.051)
 	for k in cells:
 		var center := centers[k]-eye
 		var reach := center.dot(line)
